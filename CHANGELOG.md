@@ -4,6 +4,16 @@ All notable changes to `@poli-page/nestjs` are documented here. Format follows [
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-01
+
+Requires `@poli-page/sdk` 0.17 (`^0.17.0`, `>=0.17.0 <0.18.0`) and passes the Poli Page API contract v0.17.0. There is no 0.16: the package shares its major.minor with the Poli Page API and had nothing to ship for that minor.
+
+### Changed
+
+- **Breaking:** requires `@poli-page/sdk` `^0.17.0` (was `^0.15.0`), in `package.json` and the example app.
+- Contract tests: CI runs the integration cases of the Poli Page API contract v0.17.0 (was v0.15.0).
+- API 0.17 adds the error codes `API_KEY_EXPIRED` (401, not retried: create a new key in the dashboard and update `POLI_PAGE_API_KEY`) and `PROJECT_OUT_OF_SCOPE` (403, not retried: use a key that includes the project), and `INVALID_API_KEY` now also covers a revoked key, a deleted environment and a disabled or deleted service account. `PoliPageExceptionFilter` answers any SDK error with the API's status and code, so these need no change in the package.
+
 ## [0.15.0] - 2026-11-17
 
 Requires `@poli-page/sdk` 0.15 (`^0.15.0`, `>=0.15.0 <0.16.0`) and passes the Poli Page API contract v0.15.0. There is no 0.14: the package shares its major.minor with the Poli Page API and had nothing to ship for that minor.
@@ -57,6 +67,7 @@ First release on npm. It requires `@poli-page/sdk` 0.13 and passes the Poli Page
 
 - `PoliPagePdfFile` / `contentDisposition()`: the `Content-Disposition` filename is now escaped per RFC 6266 / RFC 9110 (`\` and `"` as quoted-pairs, ASCII fallback included) and stripped of control characters (CR/LF, TAB, DEL, C1), so a filename can no longer break the header or inject parameters.
 
-[Unreleased]: https://github.com/poli-page/nestjs/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/poli-page/nestjs/compare/v0.17.0...HEAD
+[0.17.0]: https://github.com/poli-page/nestjs/compare/v0.15.0...v0.17.0
 [0.15.0]: https://github.com/poli-page/nestjs/compare/v0.13.0...v0.15.0
 [0.13.0]: https://github.com/poli-page/nestjs/releases/tag/v0.13.0
