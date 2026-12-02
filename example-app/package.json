@@ -9,9 +9,9 @@
     "render-to-file": "tsx scripts/render-to-file.ts"
   },
   "dependencies": {
-    "@nestjs/common": "^11.0.0",
+    "@nestjs/common": "^12.6.3",
     "@nestjs/core": "^12.6.3",
-    "@nestjs/platform-express": "^11.0.0",
+    "@nestjs/platform-express": "^12.6.3",
     "@poli-page/nestjs": "file:..",
     "@poli-page/sdk": "^0.17.0",
     "reflect-metadata": "^0.2.0",
