@@ -4,6 +4,10 @@ All notable changes to `@poli-page/nestjs` are documented here. Format follows [
 
 ## [Unreleased]
 
+### Changed
+
+- Example app: runs NestJS 12 (`@nestjs/common`, `@nestjs/core`, `@nestjs/platform-express` `^12.6.3`, `@nestjs/cli` `^12.0.15`) on TypeScript 6, and compiles with `module`/`moduleResolution` `NodeNext` so the CommonJS app can load the ESM-only Nest 12 packages. No effect on the published package.
+
 ## [0.17.0] - 2026-12-01
 
 Requires `@poli-page/sdk` 0.17 (`^0.17.0`, `>=0.17.0 <0.18.0`) and passes the Poli Page API contract v0.17.0. There is no 0.16: the package shares its major.minor with the Poli Page API and had nothing to ship for that minor.
