@@ -37,7 +37,7 @@ export class RenderController {
     // Why: compiled to dist/src/render/render.controller.js — climb four levels
     // (render → src → dist → example-app) to land at the project root.
     const output = resolve(__dirname, '../../../../output/welcome.pdf')
-    // Why: the SDK ships dual builds (CJS + ESM). With moduleResolution=Node16,
+    // Why: the SDK ships dual builds (CJS + ESM). With moduleResolution=NodeNext,
     // `@poli-page/sdk/node` resolves to the import-mode declaration while
     // `@poli-page/nestjs` (and its `PoliPage` type) resolves through the
     // require-mode one. Both classes are runtime-identical; the cast bridges
