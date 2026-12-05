@@ -27,6 +27,12 @@ updates:
       interval: weekly
     labels:
       - dependencies
+    # TypeScript 7 ships only the tsc binary, no programmatic compiler API, and
+    # `nest build` (@nestjs/cli 12) needs that API: TypeScript 7 fails the build.
+    # Lift this once @nestjs/cli supports TypeScript 7.
+    ignore:
+      - dependency-name: typescript
+        versions: ['>=7']
     # Dependabot proposes a release only once it is 3 days old: a hijacked
     # package is usually caught and pulled within that window. Security
     # updates are exempt and still arrive at once.
