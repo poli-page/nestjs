@@ -34,9 +34,9 @@ export class RenderController {
 
   @Post('file')
   async file(): Promise<{ path: string; sizeBytes: number }> {
-    // Why: compiled to dist/src/render/render.controller.js — climb three levels
-    // (render → src → dist) to land in example-app, whose output/ is gitignored.
-    const output = resolve(__dirname, '../../../output/welcome.pdf')
+    // Why: compiled to dist/src/render/render.controller.js — climb four levels
+    // (render → src → dist → example-app) to land at the project root.
+    const output = resolve(__dirname, '../../../../output/welcome.pdf')
     // Why: the SDK ships dual builds (CJS + ESM). With moduleResolution=NodeNext,
     // `@poli-page/sdk/node` resolves to the import-mode declaration while
     // `@poli-page/nestjs` (and its `PoliPage` type) resolves through the

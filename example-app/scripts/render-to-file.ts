@@ -14,7 +14,7 @@ async function main(): Promise<void> {
     ? new PoliPage({ apiKey: apiKey!, baseUrl })
     : new PoliPage({ apiKey: apiKey! })
 
-  // Same file the POST /render/file route writes: example-app/output/welcome.pdf.
+  // example-app/output/ is gitignored; tsx runs this file from example-app/scripts.
   const path = resolve(__dirname, '../output/welcome.pdf')
   // Why: with moduleResolution=NodeNext, `@poli-page/sdk/node` resolves to the import-mode
   // declaration and `@poli-page/sdk` to the require-mode one. Both classes are
