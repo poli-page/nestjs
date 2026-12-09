@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createServer, type IncomingMessage, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { mkdtempSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import type { INestApplication, Type } from '@nestjs/common'
@@ -38,6 +38,12 @@ let recorded: Recorded[]
 let reply: (req: Recorded) => Reply
 let app: INestApplication
 let savedEnv: Record<string, string | undefined>
+let outputDir: string
+
+/** Where the stand-in API serves the rendered PDF the SDK downloads after `POST /v1/render`. */
+function fileUrl(): string {
+  return `http://127.0.0.1:${(server.address() as AddressInfo).port}/files`
+}
 
 function readBody(req: IncomingMessage): Promise<unknown> {
   return new Promise((done) => {
@@ -57,6 +63,8 @@ beforeEach(async () => {
       ? { status: 200, json: { thumbnails: [] } }
       : req.path === '/v1/documents'
         ? { status: 200, json: DESCRIPTOR }
+        : req.path === '/v1/render'
+          ? { status: 200, json: { ...DESCRIPTOR, presignedPdfUrl: `${fileUrl()}/doc_1.pdf` } }
         : { status: 200, text: PDF_BYTES, contentType: 'application/pdf' }
   server = createServer((req, res) => {
     void readBody(req).then((body) => {
@@ -79,7 +87,8 @@ beforeEach(async () => {
     DEMO_OUTPUT_DIR: process.env.DEMO_OUTPUT_DIR,
   }
   process.env.POLI_PAGE_API_KEY = API_KEY
-  process.env.DEMO_OUTPUT_DIR = mkdtempSync(join(tmpdir(), 'demo-output-'))
+  outputDir = mkdtempSync(join(tmpdir(), 'demo-output-'))
+  process.env.DEMO_OUTPUT_DIR = outputDir
   process.env.POLI_PAGE_BASE_URL = `http://127.0.0.1:${port}`
 
   const loaded = (await import(APP_MODULE)) as { AppModule: Type<unknown> }
@@ -92,6 +101,7 @@ afterEach(async () => {
   await app.close()
   server.closeAllConnections()
   await new Promise<void>((done) => server.close(() => done()))
+  rmSync(outputDir, { recursive: true, force: true })
   for (const [name, value] of Object.entries(savedEnv)) {
     if (value === undefined) delete process.env[name]
     else process.env[name] = value
@@ -136,10 +146,43 @@ describe('render and document creation routes', () => {
       ])
     })
 
+    it.each([
+      { label: 'repeated name', query: 'name=a&name=b' },
+      { label: 'repeated template', query: 'template=a&template=b' },
+      { label: 'repeated project', query: 'project=a&project=b' },
+    ])('answers 400 with a JSON body for a $label', async ({ query }) => {
+      const res = await request(app.getHttpServer())[method](`${path}?${query}`)
+      expect(res.status).toBe(400)
+      expect(res.headers['content-type']).toMatch(/application\/json/)
+      expect(res.body).toMatchObject({ statusCode: 400 })
+      expect(recorded).toEqual([])
+    })
+
     it('keeps the default for an empty parameter', async () => {
       await request(app.getHttpServer())[method](`${path}?name=&template=`).buffer(true)
       expect(sentInputs()).toEqual([DEFAULT_INPUT])
     })
+  })
+
+  it.each([
+    { path: '/render/pdf', query: '', filename: 'welcome.pdf' },
+    { path: '/render/pdf', query: '?template=invoice', filename: 'invoice.pdf' },
+    { path: '/render/stream', query: '?template=my-invoice_2', filename: 'my-invoice_2.pdf' },
+    { path: '/render/pdf', query: '?template=a%22b', filename: 'welcome.pdf' },
+  ])('names the PDF $filename for $path$query', async ({ path, query, filename }) => {
+    const res = await request(app.getHttpServer()).get(`${path}${query}`).buffer(true)
+    expect(res.headers['content-disposition']).toContain(`filename="${filename}"`)
+  })
+
+  it.each([
+    { query: '', filename: 'welcome.pdf' },
+    { query: '?template=invoice', filename: 'invoice.pdf' },
+    { query: '?template=..%2Fx', filename: 'welcome.pdf' },
+  ])('POST /render/file$query writes $filename', async ({ query, filename }) => {
+    const res = await request(app.getHttpServer()).post(`/render/file${query}`)
+    expect(res.status).toBe(201)
+    expect(res.body.path).toBe(join(outputDir, filename))
+    expect(existsSync(res.body.path)).toBe(true)
   })
 
   it('POST /render/file sends the query input to renderToFile', async () => {
@@ -199,6 +242,8 @@ describe('GET /documents/:id/thumbnails', () => {
     { label: 'width not a number', query: 'width=wide' },
     { label: 'width not an integer', query: 'width=100.5' },
     { label: 'unknown format', query: 'format=gif' },
+    { label: 'repeated width', query: 'width=64&width=128' },
+    { label: 'repeated format', query: 'format=png&format=jpeg' },
   ])('answers 400 with a JSON body for $label', async ({ query }) => {
     const res = await request(app.getHttpServer()).get(`/documents/doc_1/thumbnails?${query}`)
     expect(res.status).toBe(400)

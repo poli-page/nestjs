@@ -35,6 +35,11 @@ export function demoRenderInput(query: Record<string, unknown>): DemoRenderInput
   }
 }
 
+/** The PDF's file name: `<template>.pdf` when the template name is filename-safe, else `welcome.pdf`. */
+export function demoPdfFilename(input: DemoRenderInput): string {
+  return /^[\w-]+$/.test(input.template) ? `${input.template}.pdf` : `${DEFAULT_TEMPLATE}.pdf`
+}
+
 /** The thumbnail options: `?width=64..1200&format=png|jpeg|webp`, defaulting to 480 and png. */
 export function thumbnailOptions(query: Record<string, unknown>): {
   width: number
