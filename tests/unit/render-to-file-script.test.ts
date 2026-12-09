@@ -1,24 +1,34 @@
-import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { describe, it, expect } from 'vitest'
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
 
-const script = readFileSync(
-  resolve(__dirname, '../../example-app/scripts/render-to-file.ts'),
-  'utf8',
-)
+const renderToFile = vi.hoisted(() => vi.fn())
+vi.mock('@poli-page/sdk/node', () => ({ renderToFile }))
 
 describe('example-app render-to-file script', () => {
-  it("imports renderToFile from '@poli-page/sdk/node'", () => {
-    expect(script).toMatch(
-      /import\s*\{[^}]*\brenderToFile\b[^}]*\}\s*from\s*['"]@poli-page\/sdk\/node['"]/,
-    )
+  beforeEach(() => {
+    vi.resetModules()
+    renderToFile.mockReset()
+    renderToFile.mockResolvedValue(undefined)
+    vi.stubEnv('POLI_PAGE_API_KEY', 'test-key')
+    vi.spyOn(console, 'log').mockImplementation(() => {})
   })
 
-  it('calls renderToFile', () => {
-    expect(script).toMatch(/\brenderToFile\(/)
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.restoreAllMocks()
   })
 
-  it('does not write the file itself', () => {
-    expect(script).not.toMatch(/writeFileSync/)
+  it("calls the SDK's renderToFile with the welcome template and example-app/output/welcome.pdf", async () => {
+    await import('../../example-app/scripts/render-to-file')
+    await vi.waitFor(() => expect(renderToFile).toHaveBeenCalledTimes(1))
+
+    const [client, request, path] = renderToFile.mock.calls[0]!
+    expect(client).toBeDefined()
+    expect(request).toEqual({
+      project: 'getting-started',
+      template: 'welcome',
+      data: { name: 'renderToFile demo' },
+    })
+    expect(path).toBe(resolve(__dirname, '../../example-app/output/welcome.pdf'))
   })
 })
