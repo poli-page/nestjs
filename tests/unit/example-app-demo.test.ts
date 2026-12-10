@@ -317,6 +317,18 @@ describe('the demo explorer', () => {
     expect(res.headers['content-type']).toMatch(type)
   })
 
+  // index.html is served at `/`; every other stamped file must come back over HTTP, so a
+  // deeper kit layout (the routes cover two segments) fails here instead of 404ing silently.
+  const stampedFiles = Object.keys(
+    (JSON.parse(readFileSync(join(KIT, 'STAMP.json'), 'utf8')) as { files: Record<string, string> })
+      .files,
+  ).filter((file) => file !== 'index.html')
+
+  it.each(stampedFiles)('serves the stamped kit file %s under /poli-demo/', async (file) => {
+    const res = await request(app.getHttpServer()).get(`/poli-demo/${file}`).buffer(true)
+    expect(res.status).toBe(200)
+  })
+
   it.each([
     '/poli-demo/missing.js',
     '/poli-demo/%2e%2e/demo-manifest.json',
