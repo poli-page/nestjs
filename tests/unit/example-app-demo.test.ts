@@ -345,7 +345,9 @@ describe('the demo explorer', () => {
   it.each(manifest.calls.map((call) => ({ id: call.id, code: call.code })))(
     'shows the code of $id verbatim from its handler',
     ({ id, code }) => {
-      const source = readFileSync(join(EXAMPLE_APP, HANDLERS[id]), 'utf8')
+      const handler = HANDLERS[id]
+      if (handler === undefined) throw new Error(`no handler file listed for ${id}`)
+      const source = readFileSync(join(EXAMPLE_APP, handler), 'utf8')
       expect(code.trim()).not.toBe('')
       expect(normalize(source)).toContain(normalize(code))
     },
