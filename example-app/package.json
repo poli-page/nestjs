@@ -6,7 +6,7 @@
     "start": "nest start",
     "start:dev": "nest start --watch",
     "build": "nest build",
-    "postbuild": "node -e \"require('fs').accessSync(require('path').join('dist', 'src', 'demo', 'demo.html'))\"",
+    "postbuild": "node -e \"require('fs').accessSync(require('path').join('public', 'poli-demo', 'index.html'))\"",
     "render-to-file": "tsx scripts/render-to-file.ts"
   },
   "dependencies": {

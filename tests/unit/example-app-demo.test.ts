@@ -6,7 +6,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createServer, type IncomingMessage, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import type { INestApplication, Type } from '@nestjs/common'
@@ -250,5 +251,142 @@ describe('GET /documents/:id/thumbnails', () => {
     expect(res.headers['content-type']).toMatch(/application\/json/)
     expect(res.body).toMatchObject({ statusCode: 400 })
     expect(recorded).toEqual([])
+  })
+})
+
+describe('the demo explorer', () => {
+  const EXAMPLE_APP = resolve(__dirname, '../../example-app')
+  const KIT = join(EXAMPLE_APP, 'public/poli-demo')
+
+  interface ManifestCall {
+    id: string
+    group: string
+    method: string
+    route: string
+    fields: string[]
+    code: string
+  }
+  interface Manifest {
+    framework: string
+    package: string
+    version: string
+    docs: string
+    calls: ManifestCall[]
+  }
+
+  const manifest = JSON.parse(
+    readFileSync(join(EXAMPLE_APP, 'public/demo-manifest.json'), 'utf8'),
+  ) as Manifest
+
+  /** The handler source each manifest call shows the code of. */
+  const HANDLERS: Record<string, string> = {
+    'render-pdf': 'src/render/render.controller.ts',
+    'render-stream': 'src/render/render.controller.ts',
+    'render-file': 'src/render/render.controller.ts',
+    'document-store': 'src/documents/document.controller.ts',
+    'document-get': 'src/documents/document.controller.ts',
+    'document-preview': 'src/documents/document.controller.ts',
+    'document-thumbnails': 'src/documents/document.controller.ts',
+    'document-delete': 'src/documents/document.controller.ts',
+    'error-not-found': 'src/errors/error.controller.ts',
+  }
+
+  const normalize = (text: string): string => text.replace(/\s+/g, ' ').trim()
+
+  it('answers / with the kit page', async () => {
+    const res = await request(app.getHttpServer()).get('/')
+    expect(res.status).toBe(200)
+    expect(res.headers['content-type']).toMatch(/text\/html/)
+    expect(res.text).toBe(readFileSync(join(KIT, 'index.html'), 'utf8'))
+  })
+
+  it('answers /demo-manifest.json with the manifest', async () => {
+    const res = await request(app.getHttpServer()).get('/demo-manifest.json')
+    expect(res.status).toBe(200)
+    expect(res.headers['content-type']).toMatch(/application\/json/)
+    expect(res.body).toEqual(manifest)
+  })
+
+  it.each([
+    { file: 'demo.css', type: /text\/css/ },
+    { file: 'demo.js', type: /javascript/ },
+    { file: 'fonts/ibm-plex-sans-latin.woff2', type: /woff2/ },
+  ])('serves the kit file $file under /poli-demo/', async ({ file, type }) => {
+    const res = await request(app.getHttpServer()).get(`/poli-demo/${file}`).buffer(true)
+    expect(res.status).toBe(200)
+    expect(res.headers['content-type']).toMatch(type)
+  })
+
+  // index.html is served at `/`; every other stamped file must come back over HTTP, so a
+  // deeper kit layout (the routes cover two segments) fails here instead of 404ing silently.
+  const stampedFiles = Object.keys(
+    (JSON.parse(readFileSync(join(KIT, 'STAMP.json'), 'utf8')) as { files: Record<string, string> })
+      .files,
+  ).filter((file) => file !== 'index.html')
+
+  it.each(stampedFiles)('serves the stamped kit file %s under /poli-demo/', async (file) => {
+    const res = await request(app.getHttpServer()).get(`/poli-demo/${file}`).buffer(true)
+    expect(res.status).toBe(200)
+  })
+
+  it.each([
+    '/poli-demo/missing.js',
+    '/poli-demo/%2e%2e/demo-manifest.json',
+    '/poli-demo/..%2fSTAMP.json/x',
+  ])('does not serve %s', async (path) => {
+    const res = await request(app.getHttpServer()).get(path)
+    expect(res.status).toBeGreaterThanOrEqual(400)
+    expect(res.text).not.toContain('"framework"')
+  })
+
+  it('lists one call per route of the app', () => {
+    expect(manifest.calls.map((c) => `${c.method} ${c.route}`)).toEqual([
+      'GET /render/pdf',
+      'GET /render/stream',
+      'POST /render/file',
+      'POST /documents',
+      'GET /documents/{id}',
+      'GET /documents/{id}/preview',
+      'GET /documents/{id}/thumbnails',
+      'DELETE /documents/{id}',
+      'GET /errors/not-found',
+    ])
+    expect(manifest.calls.map((c) => c.id)).toEqual(Object.keys(HANDLERS))
+  })
+
+  it.each(manifest.calls.map((call) => ({ id: call.id, code: call.code })))(
+    'shows the code of $id verbatim from its handler',
+    ({ id, code }) => {
+      const handler = HANDLERS[id]
+      if (handler === undefined) throw new Error(`no handler file listed for ${id}`)
+      const source = readFileSync(join(EXAMPLE_APP, handler), 'utf8')
+      expect(code.trim()).not.toBe('')
+      expect(normalize(source)).toContain(normalize(code))
+    },
+  )
+
+  it('names the package at the version this repository pins', () => {
+    const pkg = JSON.parse(readFileSync(resolve(EXAMPLE_APP, '../package.json'), 'utf8')) as {
+      name: string
+      version: string
+    }
+    expect(manifest.framework).toBe('NestJS')
+    expect(manifest.package).toBe(pkg.name)
+    expect(manifest.version).toBe(pkg.version)
+    expect(manifest.docs).toBe('https://poli-page.github.io/nestjs/')
+  })
+
+  it('keeps every vendored kit file as stamped', () => {
+    const stamp = JSON.parse(readFileSync(join(KIT, 'STAMP.json'), 'utf8')) as {
+      files: Record<string, string>
+    }
+    const actual = Object.fromEntries(
+      Object.keys(stamp.files).map((file) => [
+        file,
+        createHash('sha256').update(readFileSync(join(KIT, file))).digest('hex'),
+      ]),
+    )
+    expect(Object.keys(actual).length).toBeGreaterThan(0)
+    expect(actual).toEqual(stamp.files)
   })
 })
