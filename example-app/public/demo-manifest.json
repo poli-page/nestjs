@@ -1,0 +1,123 @@
+{
+  "framework": "NestJS",
+  "package": "@poli-page/nestjs",
+  "version": "0.17.0",
+  "docs": "https://poli-page.github.io/nestjs/",
+  "calls": [
+    {
+      "id": "render-pdf",
+      "group": "Render",
+      "label": "PDF",
+      "call": "render.pdf",
+      "method": "GET",
+      "route": "/render/pdf",
+      "fields": [
+        "project",
+        "template",
+        "name"
+      ],
+      "code": "const bytes = await this.poliPage.render.pdf(input)\nreturn new PoliPagePdfFile(bytes, { filename: demoPdfFilename(input), inline: true })"
+    },
+    {
+      "id": "render-stream",
+      "group": "Render",
+      "label": "Stream",
+      "call": "render.pdfStream",
+      "method": "GET",
+      "route": "/render/stream",
+      "fields": [
+        "project",
+        "template",
+        "name"
+      ],
+      "code": "const stream = await this.poliPage.render.pdfStream(input)\nreturn new PoliPagePdfFile(stream, { filename: demoPdfFilename(input), inline: true })"
+    },
+    {
+      "id": "render-file",
+      "group": "Render",
+      "label": "File",
+      "call": "renderToFile",
+      "method": "POST",
+      "route": "/render/file",
+      "fields": [
+        "project",
+        "template",
+        "name"
+      ],
+      "code": "await renderToFile(\n  this.poliPage.client as unknown as Parameters<typeof renderToFile>[0],\n  input,\n  output,\n)"
+    },
+    {
+      "id": "document-store",
+      "group": "Documents",
+      "label": "Store",
+      "call": "render.document",
+      "method": "POST",
+      "route": "/documents",
+      "fields": [
+        "project",
+        "template",
+        "name"
+      ],
+      "code": "const descriptor = await this.poliPage.render.document(demoRenderInput(query))",
+      "storesDocument": true
+    },
+    {
+      "id": "document-get",
+      "group": "Documents",
+      "label": "Get",
+      "call": "documents.get",
+      "method": "GET",
+      "route": "/documents/{id}",
+      "fields": [],
+      "code": "const descriptor = await this.poliPage.documents.get(id)\nreturn { url: descriptor.presignedPdfUrl, statusCode: 302 }",
+      "needsDocument": true
+    },
+    {
+      "id": "document-preview",
+      "group": "Documents",
+      "label": "Preview",
+      "call": "documents.preview",
+      "method": "GET",
+      "route": "/documents/{id}/preview",
+      "fields": [],
+      "code": "const result = await this.poliPage.documents.preview(id)\nreturn previewResponse(result.html).html",
+      "needsDocument": true
+    },
+    {
+      "id": "document-thumbnails",
+      "group": "Documents",
+      "label": "Thumbnails",
+      "call": "documents.thumbnails",
+      "method": "GET",
+      "route": "/documents/{id}/thumbnails",
+      "fields": [
+        "width",
+        "format"
+      ],
+      "code": "return this.poliPage.documents.thumbnails(id, thumbnailOptions(query))",
+      "needsDocument": true
+    },
+    {
+      "id": "document-delete",
+      "group": "Documents",
+      "label": "Delete",
+      "call": "documents.delete",
+      "method": "DELETE",
+      "route": "/documents/{id}",
+      "fields": [],
+      "code": "await this.poliPage.documents.delete(id)",
+      "needsDocument": true,
+      "deletesDocument": true
+    },
+    {
+      "id": "error-not-found",
+      "group": "Errors",
+      "label": "Not found",
+      "call": "render.pdf",
+      "method": "GET",
+      "route": "/errors/not-found",
+      "fields": [],
+      "code": "return this.poliPage.render.pdf({\n  project: 'getting-started',\n  template: 'does-not-exist',\n  data: {},\n})"
+    }
+  ]
+}
