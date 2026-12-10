@@ -1,19 +1,16 @@
 import {
-  Controller, Delete, Get, Header, HttpCode, Param, Post, Redirect,
+  Controller, Delete, Get, Header, HttpCode, Param, Post, Query, Redirect,
 } from '@nestjs/common'
 import { PoliPageService, previewResponse } from '@poli-page/nestjs'
+import { demoRenderInput, thumbnailOptions } from '../demo/demo-input'
 
 @Controller('documents')
 export class DocumentController {
   constructor(private readonly poliPage: PoliPageService) {}
 
   @Post()
-  async create(): Promise<unknown> {
-    const descriptor = await this.poliPage.render.document({
-      project: 'getting-started',
-      template: 'welcome',
-      data: { name: 'Stored doc' },
-    })
+  async create(@Query() query: Record<string, unknown>): Promise<unknown> {
+    const descriptor = await this.poliPage.render.document(demoRenderInput(query))
     return descriptor
   }
 
@@ -25,8 +22,11 @@ export class DocumentController {
   }
 
   @Get(':id/thumbnails')
-  async thumbnails(@Param('id') id: string): Promise<unknown> {
-    return this.poliPage.documents.thumbnails(id, { width: 480, format: 'png' })
+  async thumbnails(
+    @Param('id') id: string,
+    @Query() query: Record<string, unknown>,
+  ): Promise<unknown> {
+    return this.poliPage.documents.thumbnails(id, thumbnailOptions(query))
   }
 
   @Get(':id/preview')
