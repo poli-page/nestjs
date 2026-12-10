@@ -50,9 +50,19 @@ export class DemoController {
     await send(res, PUBLIC_DIR, 'demo-manifest.json')
   }
 
-  @Get('poli-demo/*path')
-  async kitFile(@Param('path') path: string | string[], @Res() res: FileResponse): Promise<void> {
-    const file = Array.isArray(path) ? path.join('/') : path
+  // Two named routes rather than a wildcard: the wildcard syntax differs between
+  // Express 4 (NestJS 10) and Express 5 (NestJS 11+), named parameters do not.
+  @Get('poli-demo/:file')
+  async kitFile(@Param('file') file: string, @Res() res: FileResponse): Promise<void> {
     await send(res, KIT_DIR, file)
+  }
+
+  @Get('poli-demo/:dir/:file')
+  async kitSubFile(
+    @Param('dir') dir: string,
+    @Param('file') file: string,
+    @Res() res: FileResponse,
+  ): Promise<void> {
+    await send(res, KIT_DIR, `${dir}/${file}`)
   }
 }
