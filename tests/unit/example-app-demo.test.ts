@@ -271,6 +271,7 @@ describe('the demo explorer', () => {
     package: string
     version: string
     docs: string
+    setup?: string
     calls: ManifestCall[]
   }
 
@@ -364,6 +365,14 @@ describe('the demo explorer', () => {
       expect(normalize(source)).toContain(normalize(code))
     },
   )
+
+  it('shows the client setup verbatim from AppModule', () => {
+    const source = readFileSync(join(EXAMPLE_APP, 'src/app.module.ts'), 'utf8')
+    expect(typeof manifest.setup).toBe('string')
+    expect(manifest.setup?.trim()).not.toBe('')
+    expect(manifest.setup).toContain('PoliPageModule.forRootAsync(')
+    expect(normalize(source)).toContain(normalize(manifest.setup ?? ''))
+  })
 
   it('names the package at the version this repository pins', () => {
     const pkg = JSON.parse(readFileSync(resolve(EXAMPLE_APP, '../package.json'), 'utf8')) as {
