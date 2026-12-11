@@ -371,7 +371,7 @@ describe('the demo explorer', () => {
     expect(typeof manifest.setup).toBe('string')
     expect(manifest.setup?.trim()).not.toBe('')
     expect(manifest.setup).toContain('PoliPageModule.forRootAsync(')
-    expect(source).toContain(manifest.setup)
+    expect(normalize(source)).toContain(normalize(manifest.setup ?? ''))
   })
 
   it('names the package at the version this repository pins', () => {

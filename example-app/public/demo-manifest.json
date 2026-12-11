@@ -3,7 +3,7 @@
   "package": "@poli-page/nestjs",
   "version": "0.17.0",
   "docs": "https://poli-page.github.io/nestjs/",
-  "setup": "PoliPageModule.forRootAsync({\n      useFactory: () => ({\n        apiKey: process.env.POLI_PAGE_API_KEY ?? 'pp_sandbox_missing_set_env',\n        baseUrl: process.env.POLI_PAGE_BASE_URL,\n      }),\n    })",
+  "setup": "PoliPageModule.forRootAsync({\n  useFactory: () => ({\n    apiKey: process.env.POLI_PAGE_API_KEY ?? 'pp_sandbox_missing_set_env',\n    baseUrl: process.env.POLI_PAGE_BASE_URL,\n  }),\n})",
   "calls": [
     {
       "id": "render-pdf",
