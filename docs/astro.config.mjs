@@ -8,7 +8,9 @@ import {
   polipagePreset,
   enforcePageShape,
   canonicalSlugs,
+  PROFILES,
 } from './src/preset/index.js';
+import { withTheme } from './src/preset/theme/with-theme.js';
 
 // The preset lives at docs/src/preset/. It's vendored from the
 // sdk-docs-preset reference repo; see docs/src/preset/README.md.
@@ -16,6 +18,12 @@ import {
 // components (e.g. `@preset/components/ApiKeyCallout.astro`) and the
 // shared CSS path (`@preset/styles/poli-page.css`).
 const presetRoot = fileURLToPath(new URL('./src/preset', import.meta.url));
+
+// This site has no home page (`/` redirects to the Install page), so the
+// integration profile must not require `index.mdx`. The preset is vendored and
+// not edited here: drop the requirement from the profile object at load time.
+const requiredPages = PROFILES.integration.requiredPages;
+requiredPages.splice(0, requiredPages.length, ...requiredPages.filter((page) => page !== 'index.mdx'));
 
 // The page-set lint, with the integration profile. It goes in both places:
 // `markdown.processor` lints `.md` pages, `mdx()` lints `.mdx` pages.
@@ -26,6 +34,8 @@ const lint = [enforcePageShape, [canonicalSlugs, { profile: 'integration' }]];
 export default defineConfig({
   site: 'https://poli-page.github.io',
   base: '/nestjs',
+  // The site has no home page: `/` opens on the Install page.
+  redirects: { '/': '/nestjs/getting-started/install/' },
   vite: {
     resolve: {
       alias: { '@preset': presetRoot },
@@ -36,13 +46,15 @@ export default defineConfig({
   },
   integrations: [
     starlight(
-      polipagePreset({
-        profile: 'integration',
-        framework: 'NestJS',
-        repo: 'poli-page/nestjs',
-      }),
+      withTheme(
+        polipagePreset({
+          profile: 'integration',
+          framework: 'NestJS',
+          repo: 'poli-page/nestjs',
+        }),
+      ),
     ),
     // After starlight(), so Starlight uses this mdx() instead of its own.
-    mdx({ optimize: true, remarkPlugins: lint }),
+    mdx({ optimize: true, gfm: true, remarkPlugins: lint }),
   ],
 });
