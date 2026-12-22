@@ -254,6 +254,32 @@ describe('GET /documents/:id/thumbnails', () => {
   })
 })
 
+describe('GET /documents/:id/verify', () => {
+  const SHA256 = 'a'.repeat(64)
+
+  it('verifies the hash the document recorded', async () => {
+    reply = (req) =>
+      req.path === '/v1/integrity/verify'
+        ? { status: 200, json: { matches: [] } }
+        : { status: 200, json: { ...DESCRIPTOR, sha256: SHA256 } }
+    const res = await request(app.getHttpServer()).get('/documents/doc_1/verify')
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({ matches: [] })
+    expect(recorded.map((r) => [r.method, r.path, r.body])).toEqual([
+      ['GET', '/v1/documents/doc_1', undefined],
+      ['POST', '/v1/integrity/verify', { sha256: SHA256 }],
+    ])
+  })
+
+  it('answers 409 without calling verify when the document recorded no hash', async () => {
+    reply = () => ({ status: 200, json: { ...DESCRIPTOR, sha256: null } })
+    const res = await request(app.getHttpServer()).get('/documents/doc_1/verify')
+    expect(res.status).toBe(409)
+    expect(res.body).toMatchObject({ statusCode: 409 })
+    expect(recorded.map((r) => r.path)).toEqual(['/v1/documents/doc_1'])
+  })
+})
+
 describe('the demo explorer', () => {
   const EXAMPLE_APP = resolve(__dirname, '../../example-app')
   const KIT = join(EXAMPLE_APP, 'public/poli-demo')
@@ -288,6 +314,8 @@ describe('the demo explorer', () => {
     'document-get': 'src/documents/document.controller.ts',
     'document-preview': 'src/documents/document.controller.ts',
     'document-thumbnails': 'src/documents/document.controller.ts',
+    'document-proof': 'src/documents/document.controller.ts',
+    'document-verify': 'src/documents/document.controller.ts',
     'document-delete': 'src/documents/document.controller.ts',
     'error-not-found': 'src/errors/error.controller.ts',
   }
@@ -349,6 +377,8 @@ describe('the demo explorer', () => {
       'GET /documents/{id}',
       'GET /documents/{id}/preview',
       'GET /documents/{id}/thumbnails',
+      'GET /documents/{id}/proof',
+      'GET /documents/{id}/verify',
       'DELETE /documents/{id}',
       'GET /errors/not-found',
     ])
