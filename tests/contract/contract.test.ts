@@ -13,13 +13,19 @@
  * Every impl case must pass: the last test compares the ids that passed with the contract's
  * `impl` cases, so a case that was skipped or left out fails the run.
  *
+ * The example app's demo manifest must list the contract's demo routes, no more and no fewer:
+ * the contract's own `check-consumer.py`, fetched from the commit `api-contract.pin` names,
+ * compares them (it needs network access and `python3`).
+ *
  * Locally: `POLI_CONTRACT=/path/to/contract.json npm test`. A missing contract is an error.
  */
-import { describe, it, expect } from 'vitest'
-import { readFileSync } from 'node:fs'
+import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { resolve } from 'node:path'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
 import type { INestApplication, Type } from '@nestjs/common'
 import { Test } from '@nestjs/testing'
 import request from 'supertest'
@@ -37,6 +43,8 @@ const TEST_API_KEY = 'pp_sandbox_0123456789abcdef0123456789abcdef'
 const CASE_TIMEOUT_MS = 30_000
 
 const EXAMPLE_APP_MODULE = resolve(__dirname, '../../example-app/src/app.module')
+const DEMO_MANIFEST = resolve(__dirname, '../../example-app/public/demo-manifest.json')
+const CONTRACT_PIN = resolve(__dirname, '../../api-contract.pin')
 
 interface MockResponse {
   status: number
@@ -384,6 +392,43 @@ if (!contractPath) {
 const contract = loadContract(contractPath)
 const implCases = contract.cases.filter(isImplCase)
 const passed: string[] = []
+
+describe('demo manifest', () => {
+  let dir: string
+  let script: string
+
+  beforeAll(async () => {
+    dir = mkdtempSync(join(tmpdir(), 'check-consumer-'))
+    script = join(dir, 'check-consumer.py')
+    const [commit] = readFileSync(CONTRACT_PIN, 'utf8').split(' ')
+    const url = `https://raw.githubusercontent.com/poli-page/api-contract/${commit}/check-consumer.py`
+    const res = await fetch(url)
+    if (!res.ok) throw new Error(`${url} answered ${res.status}`)
+    writeFileSync(script, await res.text())
+  }, CASE_TIMEOUT_MS)
+
+  afterAll(() => rmSync(dir, { recursive: true, force: true }))
+
+  it.each([
+    { name: 'lists the demo routes of the contract', added: [], status: 0, problem: undefined },
+    {
+      name: 'fails on an extra demo route',
+      added: [{ call: 'render.pdf', method: 'GET', route: '/extra' }],
+      status: 1,
+      problem: 'not in the contract: render.pdf GET /extra',
+    },
+  ])('$name', ({ added, status, problem }) => {
+    const manifest = JSON.parse(readFileSync(DEMO_MANIFEST, 'utf8')) as { calls: unknown[] }
+    const file = join(dir, 'demo-manifest.json')
+    writeFileSync(file, JSON.stringify({ ...manifest, calls: [...manifest.calls, ...added] }))
+
+    const run = spawnSync('python3', ['-I', script, 'manifest', file], { encoding: 'utf8' })
+
+    if (run.error) throw run.error
+    expect(run.stdout + run.stderr).toBe(problem === undefined ? '' : `${file}: ${problem}\n`)
+    expect(run.status).toBe(status)
+  })
+})
 
 describe('API contract', () => {
   it('has impl cases, and no case of a kind this test does not know', () => {
