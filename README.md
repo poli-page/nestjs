@@ -150,7 +150,7 @@ export class AppModule {}
 | Symbol | Purpose |
 |---|---|
 | `PoliPageModule` | `@Global()` dynamic module — `forRoot` / `forRootAsync` registration. |
-| `PoliPageService` | Injectable facade exposing `.client`, `.render`, `.documents`. |
+| `PoliPageService` | Injectable facade exposing `.client`, `.render`, `.documents`, `.auth`. |
 | `@InjectPoliPage()` | Parameter decorator that injects the raw `PoliPage` SDK client. |
 | `POLI_PAGE_CLIENT_TOKEN` | DI token the SDK client is bound to (for custom providers). |
 | `PoliPagePdfFile` | `StreamableFile` subclass with PDF defaults and RFC 5987 filenames. |
@@ -222,7 +222,7 @@ try {
 
 ## Example app
 
-A NestJS 12 app at [`example-app/`](./example-app/) covers the SDK surface of the published `@poli-page/sdk`: `render.pdf`, `render.pdfStream`, `render.document` (`POST /documents` answers `200` with the descriptor), `documents.get` redirect, `documents.preview`, `documents.thumbnails`, `documents.proof` (`GET /documents/:id/proof`), `documents.verify` (`GET /documents/:id/verify` verifies the SHA-256 the document recorded, `409` when it recorded none), `documents.delete`, plus a standalone `render-to-file` script. The successful render routes and the script use the `getting-started` project's `welcome` template, which every organization has in `sandbox`. `GET /errors/not-found` renders the template `does-not-exist` and answers `404` with code `TEMPLATE_NOT_FOUND`, showing the error's `code`, `status`, `message` and `requestId` through `PoliPageExceptionFilter`. The render routes (`GET /render/pdf`, `GET /render/stream`, `POST /render/file`, `POST /documents`) read the optional query parameters `project`, `template` and `name` (defaults `getting-started`, `welcome`, `SDK Demo`), and `GET /documents/:id/thumbnails` reads `width` (64 to 1200) and `format` (`png`, `jpeg`, `webp`); an out-of-range value answers `400`. A demo dashboard at `/` exercises each route interactively.
+A NestJS 12 app at [`example-app/`](./example-app/) covers the surface of the `@poli-page/sdk` it depends on: `auth.whoami` (`GET /me`), `render.pdf`, `render.pdfStream`, `render.preview` (`GET /render/preview`), `render.document` (`POST /documents` answers `200` with the descriptor and its `id`), `documents.get` redirect, `documents.preview`, `documents.thumbnails`, `documents.proof` (`GET /documents/:id/proof`), `documents.verify` (`GET /documents/:id/verify` verifies the SHA-256 the document recorded, `409` when it recorded none), `documents.delete`, plus a standalone `render-to-file` script. The successful render routes and the script use the `getting-started` project's `welcome` template, which every organization has in `sandbox`. `GET /errors/not-found` renders the template `does-not-exist` and answers `404` with code `TEMPLATE_NOT_FOUND`, showing the error's `code`, `status`, `message` and `requestId` through `PoliPageExceptionFilter`. The render routes (`GET /render/pdf`, `GET /render/stream`, `GET /render/preview`, `POST /render/file`, `POST /documents`) read the optional query parameters `project`, `template` and `name` (defaults `getting-started`, `welcome`, `SDK Demo`), and `GET /documents/:id/thumbnails` reads `width` (64 to 1200) and `format` (`png`, `jpeg`, `webp`); an out-of-range value answers `400`. A demo dashboard at `/` exercises each route interactively.
 
 The app reads `POLI_PAGE_API_KEY` (a `pp_sandbox_…` key) and, optionally, `POLI_PAGE_BASE_URL` and `DEMO_OUTPUT_DIR` (where `POST /render/file` writes the PDF, named after the template; defaults to `example-app/output`). Its Nest 12 CLI toolchain needs Node.js `^22.22.3`, `^24.15.0` or `>=26.0.0` (stricter than the package's own `>=22.12.0` floor); older Node 22 releases print an `EBADENGINE` warning on `npm install`.
 
@@ -263,13 +263,13 @@ Releases are cut by pushing a `vX.Y.Z` tag; see [RELEASING.md](RELEASING.md).
 
 ### Contract tests
 
-`tests/contract/contract.test.ts` runs the integration cases (`impl.*`) of the [Poli Page API contract](https://github.com/poli-page/api-contract) against the example app, with its SDK pointed at a local mock API. CI runs them against the contract version pinned in `api-contract.pin`. Locally, they are skipped unless you point `POLI_CONTRACT` at a `contract.json`:
+`tests/contract/contract.test.ts` runs the integration cases (`impl.*`) of the [Poli Page API contract](https://github.com/poli-page/api-contract) against the example app, with its SDK pointed at a local mock API. CI runs them against the contract version pinned in `api-contract.pin`, and every `impl` case must pass. Locally, point `POLI_CONTRACT` at that `contract.json`; without it the suite fails:
 
 ```bash
 POLI_CONTRACT=/path/to/contract.json npm test
 ```
 
-`tests/contract-skip.json` lists the cases allowed to fail, each with its reason.
+Between releases, `@poli-page/sdk` is installed from the [sdk-node](https://github.com/poli-page/sdk-node) commit that `sdk.pin` names, and `api-contract.pin` is that commit's contract.
 
 ## License
 

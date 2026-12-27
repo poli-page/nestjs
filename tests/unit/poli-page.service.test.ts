@@ -18,6 +18,9 @@ describe('PoliPageService', () => {
         thumbnails: vi.fn(),
         delete: vi.fn(),
       },
+      auth: {
+        whoami: vi.fn(),
+      },
     } as unknown as PoliPage
   }
 
@@ -37,17 +40,14 @@ describe('PoliPageService', () => {
     expect(service.client).toBe(client)
   })
 
-  it('delegates .render to client.render', async () => {
-    const client = stubClient()
-    const service = await build(client)
-    expect(service.render).toBe(client.render)
-  })
-
-  it('delegates .documents to client.documents', async () => {
-    const client = stubClient()
-    const service = await build(client)
-    expect(service.documents).toBe(client.documents)
-  })
+  it.each(['render', 'documents', 'auth'] as const)(
+    'delegates .%s to the client namespace',
+    async (namespace) => {
+      const client = stubClient()
+      const service = await build(client)
+      expect(service[namespace]).toBe(client[namespace])
+    },
+  )
 
   it('calling service.render.pdf(input) invokes client.render.pdf', async () => {
     const client = stubClient()

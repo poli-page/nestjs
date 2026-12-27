@@ -48,6 +48,20 @@
       "code": "await renderToFile(\n  this.poliPage.client as unknown as Parameters<typeof renderToFile>[0],\n  input,\n  output,\n)"
     },
     {
+      "id": "render-preview",
+      "group": "Render",
+      "label": "Preview",
+      "call": "render.preview",
+      "method": "GET",
+      "route": "/render/preview",
+      "fields": [
+        "project",
+        "template",
+        "name"
+      ],
+      "code": "const result = await this.poliPage.render.preview(demoRenderInput(query))\nreturn previewResponse(result.html).html"
+    },
+    {
       "id": "document-store",
       "group": "Documents",
       "label": "Store",
@@ -59,7 +73,7 @@
         "template",
         "name"
       ],
-      "code": "const descriptor = await this.poliPage.render.document(demoRenderInput(query))",
+      "code": "const descriptor = await this.poliPage.render.document(demoRenderInput(query))\n// The demo page reads `id` to call the other document routes.\nreturn { id: descriptor.documentId, ...descriptor }",
       "storesDocument": true
     },
     {
@@ -131,6 +145,16 @@
       "code": "await this.poliPage.documents.delete(id)",
       "needsDocument": true,
       "deletesDocument": true
+    },
+    {
+      "id": "auth-whoami",
+      "group": "Auth",
+      "label": "Who am I",
+      "call": "auth.whoami",
+      "method": "GET",
+      "route": "/me",
+      "fields": [],
+      "code": "const { auth, key, org } = await this.poliPage.auth.whoami()\nreturn { auth, key, org }"
     },
     {
       "id": "error-not-found",

@@ -10,11 +10,10 @@
  * app's answer and the recorded requests are compared with the case's `expect`. `sdk` cases are
  * the SDK's own and are ignored here. The SDK's retry settings are the defaults.
  *
- * `tests/contract-skip.json` maps the case ids allowed to fail to the reason. A listed case that
- * passes, or a listed id the contract does not have, fails the run.
+ * Every impl case must pass: the last test compares the ids that passed with the contract's
+ * `impl` cases, so a case that was skipped or left out fails the run.
  *
- * Locally: `POLI_CONTRACT=/path/to/contract.json npm test`. Without it the suite is skipped,
- * except in CI, where a missing contract is an error.
+ * Locally: `POLI_CONTRACT=/path/to/contract.json npm test`. A missing contract is an error.
  */
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
@@ -26,10 +25,10 @@ import { Test } from '@nestjs/testing'
 import request from 'supertest'
 
 // ---------------------------------------------------------------------------
-// Contract format 2 (README of poli-page/api-contract)
+// Contract format 4 (README of poli-page/api-contract)
 // ---------------------------------------------------------------------------
 
-const KNOWN_FORMAT_VERSION = 2
+const KNOWN_FORMAT_VERSION = 4
 
 /** The example app's key: a well-formed sandbox key, `pp_sandbox_` + 32 hex. */
 const TEST_API_KEY = 'pp_sandbox_0123456789abcdef0123456789abcdef'
@@ -38,7 +37,6 @@ const TEST_API_KEY = 'pp_sandbox_0123456789abcdef0123456789abcdef'
 const CASE_TIMEOUT_MS = 30_000
 
 const EXAMPLE_APP_MODULE = resolve(__dirname, '../../example-app/src/app.module')
-const SKIP_LIST = resolve(__dirname, '../contract-skip.json')
 
 interface MockResponse {
   status: number
@@ -66,7 +64,10 @@ interface ImplExpect {
   status: number
   location?: string
   contentType?: string
+  /** The body is at most one of `json`, `text` or `base64`; with none, it is not compared. */
   json?: unknown
+  text?: string
+  base64?: string
   requests?: readonly ExpectedRequest[]
 }
 
@@ -90,7 +91,15 @@ interface Contract {
 }
 
 /** The `expect` fields this file compares; any other field fails the case. */
-const KNOWN_EXPECT_FIELDS = new Set(['status', 'location', 'contentType', 'json', 'requests'])
+const KNOWN_EXPECT_FIELDS = new Set([
+  'status',
+  'location',
+  'contentType',
+  'json',
+  'text',
+  'base64',
+  'requests',
+])
 
 function isImplCase(c: ContractCase): c is ImplCase {
   return c.kind === 'impl'
@@ -111,21 +120,6 @@ function loadContract(path: string): Contract {
     throw new Error(`${path} has no cases array`)
   }
   return parsed as Contract
-}
-
-function loadSkipList(): Readonly<Record<string, string>> {
-  const parsed: unknown = JSON.parse(readFileSync(SKIP_LIST, 'utf8'))
-  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-    throw new Error('tests/contract-skip.json must be an object of case id to reason')
-  }
-  const skip: Record<string, string> = {}
-  for (const [id, reason] of Object.entries(parsed)) {
-    if (typeof reason !== 'string' || reason.trim() === '') {
-      throw new Error(`tests/contract-skip.json: "${id}" needs a reason`)
-    }
-    skip[id] = reason
-  }
-  return skip
 }
 
 // ---------------------------------------------------------------------------
@@ -328,7 +322,10 @@ async function runCase(c: ImplCase): Promise<void> {
     await app.init()
 
     const req = substitute(c.request, server.origin) as ImplCase['request']
-    const res = await request(app.getHttpServer())[methodOf(req.method)](req.path).buffer(true)
+    const res = await request(app.getHttpServer())
+      [methodOf(req.method)](req.path)
+      .buffer(true)
+      .parse(collectBytes)
 
     const want = substitute(c.expect, server.origin) as ImplExpect
     expect(res.status).toBe(want.status)
@@ -340,7 +337,13 @@ async function runCase(c: ImplCase): Promise<void> {
     }
     if (want.json !== undefined) {
       // Deep equality with the exact key set: the body is parsed here, not by supertest.
-      expect(JSON.parse(res.text) as unknown).toStrictEqual(want.json)
+      expect(JSON.parse(String(res.body)) as unknown).toStrictEqual(want.json)
+    }
+    if (want.text !== undefined) {
+      expect(String(res.body)).toBe(want.text)
+    }
+    if (want.base64 !== undefined) {
+      expect((res.body as Buffer).toString('base64')).toBe(want.base64)
     }
     if (want.requests !== undefined) {
       expect(describeRequests(server.requests, want.requests)).toEqual(want.requests)
@@ -350,6 +353,13 @@ async function runCase(c: ImplCase): Promise<void> {
     restoreEnv()
     await server.close()
   }
+}
+
+/** A supertest parser that keeps the body's bytes, whatever its content type. */
+function collectBytes(res: request.Response, done: (err: Error | null, body: Buffer) => void): void {
+  const chunks: Buffer[] = []
+  res.on('data', (chunk: Buffer) => chunks.push(chunk))
+  res.on('end', () => done(null, Buffer.concat(chunks)))
 }
 
 type TestMethod = 'get' | 'post' | 'put' | 'patch' | 'delete' | 'head'
@@ -365,67 +375,40 @@ function methodOf(method: string): TestMethod {
 // ---------------------------------------------------------------------------
 
 const contractPath = process.env.POLI_CONTRACT
-
 if (!contractPath) {
-  if (process.env.CI) {
-    describe('API contract', () => {
-      it('POLI_CONTRACT is set', () => {
-        throw new Error(
-          'POLI_CONTRACT is not set: in CI the "API contract" step must provide ' +
-            'contract.json (poli-page/api-contract action, output `path`)',
-        )
-      })
-    })
-  } else {
-    describe.skip('API contract (skipped: set POLI_CONTRACT to a contract.json path)', () => {
-      it('runs the impl cases against the example app', () => {})
-    })
-  }
-} else {
-  const contract = loadContract(contractPath)
-  const skip = loadSkipList()
-  const implCases = contract.cases.filter(isImplCase)
+  throw new Error(
+    'POLI_CONTRACT is not set: give it the path of the contract.json pinned in api-contract.pin',
+  )
+}
 
-  describe('API contract', () => {
-    it('has impl cases, and no case of a kind this test does not know', () => {
-      expect(implCases.length).toBeGreaterThan(0)
-      const unknownKinds = contract.cases
-        .map((c) => c.kind)
-        .filter((kind) => kind !== 'sdk' && kind !== 'impl')
-      expect(unknownKinds).toEqual([])
-    })
+const contract = loadContract(contractPath)
+const implCases = contract.cases.filter(isImplCase)
+const passed: string[] = []
 
-    it('contract-skip.json lists only impl cases of the contract', () => {
-      const known = new Set(implCases.map((c) => c.id))
-      const unknown = Object.keys(skip).filter((id) => !known.has(id))
-      // Ids the contract does not have: remove them from contract-skip.json.
-      expect(unknown).toEqual([])
-    })
+describe('API contract', () => {
+  it('has impl cases, and no case of a kind this test does not know', () => {
+    expect(implCases.length).toBeGreaterThan(0)
+    const unknownKinds = contract.cases
+      .map((c) => c.kind)
+      .filter((kind) => kind !== 'sdk' && kind !== 'impl')
+    expect(unknownKinds).toEqual([])
+  })
 
-    if (implCases.length === 0) return
-
-    it.each(implCases.map((c) => ({ id: c.id, c })))(
-      '$id',
-      async ({ c }) => {
-        const reason = skip[c.id]
-        if (reason === undefined) {
-          await runCase(c)
-          return
-        }
-        let failed = false
-        try {
-          await runCase(c)
-        } catch {
-          failed = true
-        }
-        if (!failed) {
-          throw new Error(
-            `${c.id} passes now (it was expected to fail: ${reason}): ` +
-              'remove it from tests/contract-skip.json',
-          )
-        }
+  for (const c of implCases) {
+    it(
+      c.id,
+      async () => {
+        await runCase(c)
+        passed.push(c.id)
       },
       CASE_TIMEOUT_MS,
     )
+  }
+
+  // Stays last: it reads what the case tests above recorded.
+  it('passed every impl case of the contract', () => {
+    expect([...passed].sort(), 'ids of the cases that passed').toEqual(
+      implCases.map((c) => c.id).sort(),
+    )
   })
-}
+})

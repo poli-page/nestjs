@@ -12,7 +12,8 @@ export class DocumentController {
   @HttpCode(200)
   async create(@Query() query: Record<string, unknown>): Promise<unknown> {
     const descriptor = await this.poliPage.render.document(demoRenderInput(query))
-    return descriptor
+    // The demo page reads `id` to call the other document routes.
+    return { id: descriptor.documentId, ...descriptor }
   }
 
   @Get(':id')
