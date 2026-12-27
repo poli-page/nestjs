@@ -401,6 +401,15 @@ describe('the demo explorer', () => {
     },
   )
 
+  it('puts every call in a group the kit draws', () => {
+    const source = readFileSync(join(KIT, 'demo.js'), 'utf8')
+    const list = /const GROUPS = \[([^\]]*)\]/.exec(source)?.[1] ?? ''
+    const drawn = [...list.matchAll(/'([^']+)'/g)].map((match) => match[1])
+    expect(drawn.length).toBeGreaterThan(0)
+    const hidden = manifest.calls.filter((call) => !drawn.includes(call.group))
+    expect(hidden.map((call) => call.id)).toEqual([])
+  })
+
   it('shows the client setup verbatim from AppModule', () => {
     const source = readFileSync(join(EXAMPLE_APP, 'src/app.module.ts'), 'utf8')
     expect(typeof manifest.setup).toBe('string')

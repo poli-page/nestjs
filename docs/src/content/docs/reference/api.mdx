@@ -79,11 +79,10 @@ class PoliPageService {
   readonly client: PoliPage
   get render(): RenderNamespace
   get documents(): DocumentsNamespace
-  get auth(): AuthNamespace
 }
 ```
 
-`render` is `client.render` (`pdf`, `pdfStream`, `document`, `preview`), `documents` is `client.documents` (`get`, `preview`, `thumbnails`, `proof`, `verify`, `delete`) and `auth` is `client.auth` (`whoami`). See [Client access](../../concepts/client-access/).
+`render` is `client.render` (`pdf`, `pdfStream`, `document`) and `documents` is `client.documents` (`get`, `preview`, `thumbnails`, `delete`). See [Client access](../../concepts/client-access/).
 
 ## InjectPoliPage
 

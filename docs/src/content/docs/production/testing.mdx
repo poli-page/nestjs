@@ -7,7 +7,7 @@ Every part of the integration reaches the API through one client, bound to `POLI
 
 ## Override the client
 
-Import `PoliPageModule.forRoot()` as the app does, then call `overrideProvider(POLI_PAGE_CLIENT_TOKEN).useValue(fake)` on the testing module. `PoliPageService` reads `render`, `documents` and `auth` from the fake. The fake needs only the methods your code calls.
+Import `PoliPageModule.forRoot()` as the app does, then call `overrideProvider(POLI_PAGE_CLIENT_TOKEN).useValue(fake)` on the testing module. `PoliPageService` reads `render` and `documents` from the fake. The fake needs only the methods your code calls.
 
 Pass `forRoot()` an `apiKey` in the key format, such as `pp_sandbox_` followed by 32 zeros: any other non-empty string boots too, but logs a format warning. The overridden client never sends it.
 

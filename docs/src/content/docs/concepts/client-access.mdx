@@ -9,9 +9,8 @@ description: Reach the Poli Page client from controllers and providers through P
 
 `PoliPageService` is an injectable facade over the client:
 
-- `poliPage.render` is the SDK's `client.render`: `pdf`, `pdfStream`, `document` and `preview`.
-- `poliPage.documents` is the SDK's `client.documents`: `get`, `preview`, `thumbnails`, `proof`, `verify` and `delete`.
-- `poliPage.auth` is the SDK's `client.auth`: `whoami`.
+- `poliPage.render` is the SDK's `client.render`: `pdf`, `pdfStream` and `document`.
+- `poliPage.documents` is the SDK's `client.documents`: `get`, `preview`, `thumbnails` and `delete`.
 - `poliPage.client` is the `PoliPage` client itself, for SDK helpers that take a client, such as `renderToFile` from `@poli-page/sdk/node`.
 
 Inject it by type, as any Nest provider.
