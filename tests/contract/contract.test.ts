@@ -15,7 +15,7 @@
  *
  * The example app's demo manifest must list the contract's demo routes, no more and no fewer:
  * the contract's own `check-consumer.py`, fetched from the commit `api-contract.pin` names,
- * compares them (it needs network access and `python3`).
+ * compares them (it needs network access, `curl` and `python3`).
  *
  * Locally: `POLI_CONTRACT=/path/to/contract.json npm test`. A missing contract is an error.
  */
@@ -397,14 +397,17 @@ describe('demo manifest', () => {
   let dir: string
   let script: string
 
-  beforeAll(async () => {
+  beforeAll(() => {
     dir = mkdtempSync(join(tmpdir(), 'check-consumer-'))
     script = join(dir, 'check-consumer.py')
     const [commit] = readFileSync(CONTRACT_PIN, 'utf8').split(' ')
     const url = `https://raw.githubusercontent.com/poli-page/api-contract/${commit}/check-consumer.py`
-    const res = await fetch(url)
-    if (!res.ok) throw new Error(`${url} answered ${res.status}`)
-    writeFileSync(script, await res.text())
+    // Retried like the workflows' download of contract.json.
+    const got = spawnSync('curl', ['-fsSL', '--retry', '3', '-o', script, url], {
+      encoding: 'utf8',
+      timeout: CASE_TIMEOUT_MS,
+    })
+    if (got.status !== 0) throw new Error(`${url}: ${got.error?.message ?? got.stderr}`)
   }, CASE_TIMEOUT_MS)
 
   afterAll(() => rmSync(dir, { recursive: true, force: true }))

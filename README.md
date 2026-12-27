@@ -263,7 +263,7 @@ Releases are cut by pushing a `vX.Y.Z` tag; see [RELEASING.md](RELEASING.md).
 
 ### Contract tests
 
-`tests/contract/contract.test.ts` runs the integration cases (`impl.*`) of the [Poli Page API contract](https://github.com/poli-page/api-contract) against the example app, with its SDK pointed at a local mock API. CI runs them against the contract version pinned in `api-contract.pin`, and every `impl` case must pass. The same file checks `example-app/public/demo-manifest.json` against the contract's demo routes with the contract's `check-consumer.py`, fetched from the pinned commit, so it needs `python3` and network access. Locally, point `POLI_CONTRACT` at that `contract.json`; without it the suite fails:
+`tests/contract/contract.test.ts` runs the integration cases (`impl.*`) of the [Poli Page API contract](https://github.com/poli-page/api-contract) against the example app, with its SDK pointed at a local mock API. CI runs them against the contract version pinned in `api-contract.pin`, and every `impl` case must pass. The same file checks `example-app/public/demo-manifest.json` against the contract's demo routes with the contract's `check-consumer.py`, fetched from the pinned commit, so it needs `curl`, `python3` and network access. Locally, point `POLI_CONTRACT` at that `contract.json`; without it the suite fails:
 
 ```bash
 POLI_CONTRACT=/path/to/contract.json npm test

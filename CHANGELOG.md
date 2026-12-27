@@ -13,7 +13,7 @@ All notable changes to `@poli-page/nestjs` are documented here. Format follows [
 ### Changed
 
 - `@poli-page/sdk` is installed from the sdk-node commit in the root `sdk.pin` (`87163805183f4d6c57fb7c7ee11be5f392084be1`, version 0.29.0) instead of npm `^0.19.0`, until a release requires a published version again.
-- Contract tests: CI runs the integration cases of the Poli Page API contract v0.29.0 (was v0.23.0), the contract that sdk-node commit pins. Every `impl` case must pass, a missing contract fails the suite, and `tests/contract-skip.json` is gone.
+- Contract tests: CI runs the integration cases of the Poli Page API contract v0.29.0 (was v0.23.0), the contract that sdk-node commit pins. Every `impl` case must pass, a missing contract fails the suite, and `tests/contract-skip.json` is gone. The example app's demo manifest is checked against the contract's demo routes with the contract's `check-consumer.py`; `npm test` now needs `curl`, `python3` and network access.
 - Example app: `POST /documents` answers `200` (was `201`), as the contract's `impl.render-document` expects, and its body carries the document's `id`, which the demo dashboard reads.
 
 - Example app: runs NestJS 12 (`@nestjs/common`, `@nestjs/core`, `@nestjs/platform-express` `^12.6.3`, `@nestjs/cli` `^12.0.15`) on TypeScript 6, and compiles with `module`/`moduleResolution` `NodeNext` so the CommonJS app can load the ESM-only Nest 12 packages. No effect on the published package.
