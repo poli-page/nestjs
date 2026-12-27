@@ -99,6 +99,28 @@
       "needsDocument": true
     },
     {
+      "id": "document-proof",
+      "group": "Documents",
+      "label": "Proof",
+      "call": "documents.proof",
+      "method": "GET",
+      "route": "/documents/{id}/proof",
+      "fields": [],
+      "code": "return this.poliPage.documents.proof(id)",
+      "needsDocument": true
+    },
+    {
+      "id": "document-verify",
+      "group": "Documents",
+      "label": "Verify",
+      "call": "documents.verify",
+      "method": "GET",
+      "route": "/documents/{id}/verify",
+      "fields": [],
+      "code": "const { sha256 } = await this.poliPage.documents.get(id)\nif (sha256 === null) throw new ConflictException(`Document ${id} has no recorded SHA-256`)\nreturn this.poliPage.documents.verify(sha256)",
+      "needsDocument": true
+    },
+    {
       "id": "document-delete",
       "group": "Documents",
       "label": "Delete",

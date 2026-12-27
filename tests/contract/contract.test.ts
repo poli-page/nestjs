@@ -59,6 +59,7 @@ interface ExpectedRequest {
   path: string
   auth: 'bearer' | 'none'
   idempotencyKey: 'stable' | 'absent'
+  json?: unknown
 }
 
 interface ImplExpect {
@@ -161,6 +162,7 @@ interface RecordedRequest {
   method: string
   path: string
   headers: IncomingMessage['headers']
+  body: string
 }
 
 interface MockServer {
@@ -190,9 +192,15 @@ async function startMockServer(steps: readonly MockStep[]): Promise<MockServer> 
   const requests: RecordedRequest[] = []
   let origin = ''
   const server = createServer((req, res) => {
-    req.resume()
+    const chunks: Buffer[] = []
+    req.on('data', (chunk: Buffer) => chunks.push(chunk))
     req.on('end', () => {
-      requests.push({ method: req.method ?? '', path: req.url ?? '', headers: req.headers })
+      requests.push({
+        method: req.method ?? '',
+        path: req.url ?? '',
+        headers: req.headers,
+        body: Buffer.concat(chunks).toString('utf8'),
+      })
       const step = steps[requests.length - 1]
       if (step === undefined) {
         // More requests than the case has answers: make it visible in the diff.
@@ -233,11 +241,15 @@ function header(req: RecordedRequest, name: string): string | undefined {
 /**
  * The recorded requests in the shape of `expect.requests`. A field that breaks the expectation
  * keeps the observed value, so the diff shows it. `stable` means the same lowercase UUID v4 on
- * every attempt of the one SDK call a case makes.
+ * every attempt of the one SDK call a case makes. `json`, compared only when the expected request
+ * has it, is the parsed body the SDK sent.
  */
-function describeRequests(recorded: readonly RecordedRequest[]): unknown[] {
+function describeRequests(
+  recorded: readonly RecordedRequest[],
+  expected: readonly ExpectedRequest[],
+): unknown[] {
   let firstKey: string | undefined
-  return recorded.map((req) => {
+  return recorded.map((req, i) => {
     const authorization = header(req, 'authorization')
     const auth =
       authorization === undefined
@@ -255,7 +267,15 @@ function describeRequests(recorded: readonly RecordedRequest[]): unknown[] {
       firstKey ??= key
       idempotencyKey = key === firstKey ? 'stable' : `changed: ${firstKey} then ${key}`
     }
-    return { method: req.method, path: req.path, auth, idempotencyKey }
+    const out: Record<string, unknown> = { method: req.method, path: req.path, auth, idempotencyKey }
+    if (expected[i] !== undefined && 'json' in expected[i]) {
+      try {
+        out.json = JSON.parse(req.body) as unknown
+      } catch {
+        out.json = `body is not JSON: ${req.body}`
+      }
+    }
+    return out
   })
 }
 
@@ -323,7 +343,7 @@ async function runCase(c: ImplCase): Promise<void> {
       expect(JSON.parse(res.text) as unknown).toStrictEqual(want.json)
     }
     if (want.requests !== undefined) {
-      expect(describeRequests(server.requests)).toEqual(want.requests)
+      expect(describeRequests(server.requests, want.requests)).toEqual(want.requests)
     }
   } finally {
     await app?.close()

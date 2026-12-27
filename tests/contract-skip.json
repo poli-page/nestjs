@@ -1,1 +1,4 @@
-{}
+{
+  "impl.auth-whoami": "auth.whoami is on poli-page/sdk-node main (sdk.pin) but in no published @poli-page/sdk release; the integration depends on the npm release until one ships it",
+  "impl.render-preview": "render.preview is on poli-page/sdk-node main (sdk.pin) but in no published @poli-page/sdk release; the integration depends on the npm release until one ships it"
+}

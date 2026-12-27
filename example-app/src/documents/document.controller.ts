@@ -1,5 +1,5 @@
 import {
-  Controller, Delete, Get, Header, HttpCode, Param, Post, Query, Redirect,
+  ConflictException, Controller, Delete, Get, Header, HttpCode, Param, Post, Query, Redirect,
 } from '@nestjs/common'
 import { PoliPageService, previewResponse } from '@poli-page/nestjs'
 import { demoRenderInput, thumbnailOptions } from '../demo/demo-input'
@@ -9,6 +9,7 @@ export class DocumentController {
   constructor(private readonly poliPage: PoliPageService) {}
 
   @Post()
+  @HttpCode(200)
   async create(@Query() query: Record<string, unknown>): Promise<unknown> {
     const descriptor = await this.poliPage.render.document(demoRenderInput(query))
     return descriptor
@@ -36,6 +37,18 @@ export class DocumentController {
   async preview(@Param('id') id: string): Promise<string> {
     const result = await this.poliPage.documents.preview(id)
     return previewResponse(result.html).html
+  }
+
+  @Get(':id/proof')
+  async proof(@Param('id') id: string): Promise<unknown> {
+    return this.poliPage.documents.proof(id)
+  }
+
+  @Get(':id/verify')
+  async verify(@Param('id') id: string): Promise<unknown> {
+    const { sha256 } = await this.poliPage.documents.get(id)
+    if (sha256 === null) throw new ConflictException(`Document ${id} has no recorded SHA-256`)
+    return this.poliPage.documents.verify(sha256)
   }
 
   @Delete(':id')
