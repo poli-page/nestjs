@@ -19,6 +19,9 @@ import { rehypeInlineCodeBreaks } from './src/preset/theme/inline-code-breaks.js
 // components (e.g. `@preset/components/ApiKeyCallout.astro`) and the
 // shared CSS path (`@preset/styles/poli-page.css`).
 const presetRoot = fileURLToPath(new URL('./src/preset', import.meta.url));
+// The pages embed their code from the example app (`@example-app/...?raw`), whose build
+// type-checks it.
+const exampleAppRoot = fileURLToPath(new URL('../example-app', import.meta.url));
 
 // This site has no home page (`/` redirects to the Install page), so the
 // integration profile must not require `index.mdx`. The preset is vendored and
@@ -43,7 +46,7 @@ export default defineConfig({
   redirects: { '/': '/nestjs/getting-started/install/' },
   vite: {
     resolve: {
-      alias: { '@preset': presetRoot },
+      alias: { '@preset': presetRoot, '@example-app': exampleAppRoot },
     },
   },
   markdown: {

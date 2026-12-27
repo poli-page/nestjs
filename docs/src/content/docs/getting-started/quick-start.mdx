@@ -3,6 +3,9 @@ title: Quick start
 description: Return your first Poli Page PDF from a NestJS controller.
 ---
 
+import { Code } from '@astrojs/starlight/components';
+import invoiceController from '@example-app/snippets/src/invoice.controller.ts?raw';
+
 This page takes you from a registered module to a PDF answered by a controller route. You inject `PoliPageService`, render a template, and wrap the bytes in `PoliPagePdfFile`, which sets the PDF headers for you.
 
 ## Register the module
@@ -19,26 +22,7 @@ The render needs a project and a template published to the environment of your k
 
 ## Example
 
-```ts
-// src/invoice.controller.ts
-import { Controller, Get, Param } from '@nestjs/common'
-import { PoliPageService, PoliPagePdfFile } from '@poli-page/nestjs'
-
-@Controller('invoices')
-export class InvoiceController {
-  constructor(private readonly poliPage: PoliPageService) {}
-
-  @Get(':id')
-  async pdf(@Param('id') id: string): Promise<PoliPagePdfFile> {
-    const bytes = await this.poliPage.render.pdf({
-      project: 'billing',
-      template: 'invoice',
-      data: { invoiceNumber: id },
-    })
-    return new PoliPagePdfFile(bytes, { filename: `invoice-${id}.pdf` })
-  }
-}
-```
+<Code code={invoiceController} lang="ts" title="src/invoice.controller.ts" />
 
 `GET /invoices/INV-001` answers the PDF as `invoice-INV-001.pdf`. Add `InvoiceController` to the `controllers` of a module.
 

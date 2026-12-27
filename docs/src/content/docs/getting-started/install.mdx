@@ -3,6 +3,9 @@ title: Install
 description: Install @poli-page/nestjs and @poli-page/sdk, set your API key and register PoliPageModule.
 ---
 
+import { Code } from '@astrojs/starlight/components';
+import appModule from '@example-app/snippets/src/app.module.ts?raw';
+
 The NestJS integration ships as `@poli-page/nestjs` on npm. It wraps the Node.js SDK, `@poli-page/sdk`, in a `@Global()` Nest module, so you install both and register the module once in your root module.
 
 ## Requirements
@@ -48,20 +51,7 @@ Nest has no project-level CLI hook, so the smoke test is booting your app with `
 
 ## Example
 
-```ts
-// src/app.module.ts
-import { Module } from '@nestjs/common'
-import { PoliPageModule } from '@poli-page/nestjs'
-
-@Module({
-  imports: [
-    PoliPageModule.forRoot({
-      apiKey: process.env.POLI_PAGE_API_KEY!,
-    }),
-  ],
-})
-export class AppModule {}
-```
+<Code code={appModule} lang="ts" title="src/app.module.ts" />
 
 ## See also
 - [Quick start](../quick-start/)

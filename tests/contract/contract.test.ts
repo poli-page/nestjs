@@ -13,22 +13,25 @@
  * Every impl case must pass: the last test compares the ids that passed with the contract's
  * `impl` cases, so a case that was skipped or left out fails the run.
  *
- * The example app's demo manifest must list the contract's demo routes, no more and no fewer:
- * the contract's own `check-consumer.py`, fetched from the commit `api-contract.pin` names,
- * compares them (it needs network access, `curl` and `python3`).
+ * The contract's own `check-consumer.py`, fetched from the commit `api-contract.pin` names, checks
+ * the repository (it needs network access, `curl` and `python3`): the example app's demo manifest
+ * lists the contract's demo routes, no more and no fewer; README.md and the docs site document
+ * every one of them; and a pin moved since the last release is announced in the CHANGELOG.
  *
  * Locally: `POLI_CONTRACT=/path/to/contract.json npm test`. A missing contract is an error.
  */
-import { describe, it, expect, beforeAll, afterAll } from 'vitest'
-import { spawnSync } from 'node:child_process'
+import { describe, it, expect, beforeAll, beforeEach, afterAll, afterEach, vi } from 'vitest'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import type { INestApplication, Type } from '@nestjs/common'
 import { Test } from '@nestjs/testing'
 import request from 'supertest'
+import { ROOT } from '../unit/fixtures/repo-files'
 
 // ---------------------------------------------------------------------------
 // Contract format 4 (README of poli-page/api-contract)
@@ -42,9 +45,9 @@ const TEST_API_KEY = 'pp_sandbox_0123456789abcdef0123456789abcdef'
 /** The slowest cases retry twice with the SDK's default backoff (at most 2.25 s in all). */
 const CASE_TIMEOUT_MS = 30_000
 
-const EXAMPLE_APP_MODULE = resolve(__dirname, '../../example-app/src/app.module')
-const DEMO_MANIFEST = resolve(__dirname, '../../example-app/public/demo-manifest.json')
-const CONTRACT_PIN = resolve(__dirname, '../../api-contract.pin')
+const EXAMPLE_APP_MODULE = resolve(ROOT, 'example-app/src/app.module')
+const DEMO_MANIFEST = resolve(ROOT, 'example-app/public/demo-manifest.json')
+const CONTRACT_PIN = resolve(ROOT, 'api-contract.pin')
 
 interface MockResponse {
   status: number
@@ -95,6 +98,8 @@ interface ContractCase {
 
 interface Contract {
   formatVersion: number
+  /** The demo route of each SDK method, which `check-consumer.py` reads. */
+  implDemo: Readonly<Record<string, { method: string; path: string }>>
   cases: readonly ContractCase[]
 }
 
@@ -379,6 +384,34 @@ function methodOf(method: string): TestMethod {
 }
 
 // ---------------------------------------------------------------------------
+// check-consumer.py
+// ---------------------------------------------------------------------------
+
+function git(cwd: string, ...args: string[]): string {
+  // A git hook can export these, and they win over `cwd`.
+  const env = {
+    ...process.env,
+    GIT_DIR: undefined,
+    GIT_WORK_TREE: undefined,
+    GIT_INDEX_FILE: undefined,
+  }
+  return execFileSync('git', args, { cwd, env, encoding: 'utf8', timeout: CASE_TIMEOUT_MS }).trim()
+}
+
+/**
+ * `check-consumer.py docs` reads the release tags, and refuses a shallow clone. CI checks out one
+ * commit without them, so fetch the history behind the clone's boundary commits, which the remote
+ * has even when HEAD is not pushed, and the tags. `--force`: the checkout of a tag writes it as a
+ * lightweight one, and the fetch would refuse to replace it with the annotated one.
+ */
+function fetchReleaseHistory(root: string): void {
+  if (git(root, 'rev-parse', '--is-shallow-repository') !== 'true') return
+  const shallow = resolve(root, git(root, 'rev-parse', '--git-path', 'shallow'))
+  const boundary = readFileSync(shallow, 'utf8').trim().split('\n')
+  git(root, 'fetch', '--quiet', '--unshallow', '--tags', '--force', 'origin', ...boundary)
+}
+
+// ---------------------------------------------------------------------------
 // Suite
 // ---------------------------------------------------------------------------
 
@@ -393,7 +426,56 @@ const contract = loadContract(contractPath)
 const implCases = contract.cases.filter(isImplCase)
 const passed: string[] = []
 
-describe('demo manifest', () => {
+describe('fetchReleaseHistory', () => {
+  const IDENTITY = ['-c', 'user.name=test', '-c', 'user.email=test@example.com']
+  let dir: string
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'release-history-'))
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  function commit(repo: string, message: string): void {
+    const unsigned = ['-c', 'commit.gpgsign=false']
+    git(repo, ...IDENTITY, ...unsigned, 'commit', '--quiet', '--allow-empty', '-m', message)
+  }
+
+  it.each([
+    { name: 'at a commit of the remote', localCommits: [], hookVariables: [] },
+    {
+      name: 'with a commit the remote does not have',
+      localCommits: ['not pushed'],
+      hookVariables: [],
+    },
+    {
+      name: 'when a git hook exports its variables',
+      localCommits: [],
+      hookVariables: ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE'],
+    },
+  ])('completes a shallow clone $name', ({ localCommits, hookVariables }) => {
+    for (const name of hookVariables) vi.stubEnv(name, join(dir, 'hook', name))
+    const origin = join(dir, 'origin')
+    const clone = join(dir, 'clone')
+    git(dir, 'init', '--quiet', origin)
+    commit(origin, 'released')
+    const unsigned = ['-c', 'tag.gpgsign=false']
+    git(origin, ...IDENTITY, ...unsigned, 'tag', '-a', '-m', 'v1.0.0', 'v1.0.0')
+    commit(origin, 'unreleased')
+    git(dir, 'clone', '--quiet', '--depth', '1', pathToFileURL(origin).href, clone)
+    for (const message of localCommits) commit(clone, message)
+
+    fetchReleaseHistory(clone)
+
+    expect(git(clone, 'rev-parse', '--is-shallow-repository')).toBe('false')
+    expect(git(clone, 'describe', '--abbrev=0')).toBe('v1.0.0')
+  })
+})
+
+describe('check-consumer.py', () => {
   let dir: string
   let script: string
 
@@ -408,9 +490,20 @@ describe('demo manifest', () => {
       timeout: CASE_TIMEOUT_MS,
     })
     if (got.status !== 0) throw new Error(`${url}: ${got.error?.message ?? got.stderr}`)
+    fetchReleaseHistory(ROOT)
   }, CASE_TIMEOUT_MS)
 
   afterAll(() => rmSync(dir, { recursive: true, force: true }))
+
+  function checkConsumer(args: string[], contractFile = contractPath) {
+    const run = spawnSync('python3', ['-I', script, ...args], {
+      cwd: ROOT,
+      encoding: 'utf8',
+      env: { ...process.env, POLI_CONTRACT: contractFile },
+    })
+    if (run.error) throw run.error
+    return { status: run.status, output: run.stdout + run.stderr }
+  }
 
   it.each([
     { name: 'lists the demo routes of the contract', added: [], status: 0, problem: undefined },
@@ -420,16 +513,33 @@ describe('demo manifest', () => {
       status: 1,
       problem: 'not in the contract: render.pdf GET /extra',
     },
-  ])('$name', ({ added, status, problem }) => {
+  ])('demo manifest: $name', ({ added, status, problem }) => {
     const manifest = JSON.parse(readFileSync(DEMO_MANIFEST, 'utf8')) as { calls: unknown[] }
     const file = join(dir, 'demo-manifest.json')
     writeFileSync(file, JSON.stringify({ ...manifest, calls: [...manifest.calls, ...added] }))
 
-    const run = spawnSync('python3', ['-I', script, 'manifest', file], { encoding: 'utf8' })
+    expect(checkConsumer(['manifest', file])).toEqual({
+      status,
+      output: problem === undefined ? '' : `${file}: ${problem}\n`,
+    })
+  })
 
-    if (run.error) throw run.error
-    expect(run.stdout + run.stderr).toBe(problem === undefined ? '' : `${file}: ${problem}\n`)
-    expect(run.status).toBe(status)
+  it.each([
+    { name: 'documents every demo route, and a moved pin', added: {}, status: 0, output: '' },
+    {
+      name: 'fails on an undocumented demo route',
+      added: { 'left.behind': { method: 'GET', path: '/left/behind' } },
+      status: 1,
+      output:
+        'README.md: GET /left/behind is not documented\n' +
+        'docs/src/content/docs: GET /left/behind is not documented\n',
+    },
+  ])('docs: $name', ({ added, status, output }) => {
+    const file = join(dir, 'contract.json')
+    const extended = { ...contract, implDemo: { ...contract.implDemo, ...added } }
+    writeFileSync(file, JSON.stringify(extended))
+
+    expect(checkConsumer(['docs'], file)).toEqual({ status, output })
   })
 })
 

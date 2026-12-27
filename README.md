@@ -67,43 +67,9 @@ Nest has no project-level CLI hook, so the smoke test is booting the example app
 
 ## Quick start
 
-Register the module, then return a PDF from a controller.
+Register the module in your root module, as [`example-app/snippets/src/app.module.ts`](example-app/snippets/src/app.module.ts) does with `PoliPageModule.forRoot({ apiKey })`.
 
-```ts
-// src/app.module.ts
-import { Module } from '@nestjs/common'
-import { PoliPageModule } from '@poli-page/nestjs'
-
-@Module({
-  imports: [
-    PoliPageModule.forRoot({
-      apiKey: process.env.POLI_PAGE_API_KEY!,
-    }),
-  ],
-})
-export class AppModule {}
-```
-
-```ts
-// src/invoice.controller.ts
-import { Controller, Get, Param } from '@nestjs/common'
-import { PoliPageService, PoliPagePdfFile } from '@poli-page/nestjs'
-
-@Controller('invoices')
-export class InvoiceController {
-  constructor(private readonly poliPage: PoliPageService) {}
-
-  @Get(':id')
-  async pdf(@Param('id') id: string): Promise<PoliPagePdfFile> {
-    const bytes = await this.poliPage.render.pdf({
-      project: 'billing',
-      template: 'invoice',
-      data: { invoiceId: id },
-    })
-    return new PoliPagePdfFile(bytes, { filename: `invoice-${id}.pdf` })
-  }
-}
-```
+Then return a PDF from a controller: [`example-app/snippets/src/invoice.controller.ts`](example-app/snippets/src/invoice.controller.ts) injects `PoliPageService`, renders the `invoice` template of the `billing` project and returns the bytes as a `PoliPagePdfFile`, so `GET /invoices/INV-001` answers `invoice-INV-001.pdf`. Add the controller to the `controllers` of a module.
 
 ## Configuration
 
@@ -121,27 +87,7 @@ You pass options to `forRoot` (or return them from `forRootAsync`). The module v
 
 ### `forRootAsync` with `ConfigService`
 
-```ts
-// src/app.module.ts
-import { Module } from '@nestjs/common'
-import { ConfigModule, ConfigService } from '@nestjs/config'
-import { PoliPageModule } from '@poli-page/nestjs'
-
-@Module({
-  imports: [
-    ConfigModule.forRoot(),
-    PoliPageModule.forRootAsync({
-      imports: [ConfigModule],
-      inject: [ConfigService],
-      useFactory: (config: ConfigService) => ({
-        apiKey: config.getOrThrow<string>('POLI_PAGE_API_KEY'),
-        baseUrl: config.get<string>('POLI_PAGE_BASE_URL'),
-      }),
-    }),
-  ],
-})
-export class AppModule {}
-```
+[`example-app/snippets/src/config-service/app.module.ts`](example-app/snippets/src/config-service/app.module.ts) returns `apiKey` and `baseUrl` from `ConfigService` in a `useFactory`, with `ConfigModule` in `imports`. It needs `@nestjs/config`.
 
 `useClass` and `useExisting` follow the same `PoliPageOptionsFactory` shape Nest uses elsewhere. To turn the error handler off with `forRootAsync`, put `registerGlobalExceptionFilter: false` at the top level of the async options object, not in the factory's result: the flag is read at registration time, before your factory runs. A factory that returns it gets a startup warning, and the value is ignored.
 
@@ -193,36 +139,31 @@ The SDK exposes a single `PoliPageError` class with predicates and codes rather 
 - Outside HTTP it gives the error back: it rethrows it from GraphQL resolvers and WebSocket gateways, and passes it as is to a microservice transport, in an error `Observable` (the client then receives the serialised `PoliPageError`, not Nest's generic `Internal server error`).
 - An error raised by a `render.pdfStream()` stream after the route returned (for example `DOWNLOAD_FAILED`) never reaches exception filters. The answer is the same: before the first byte, the `toPayload()` JSON without the PDF headers; after it, the connection is destroyed, so a truncated PDF never looks complete. On Express `PoliPagePdfFile` answers it itself; on Fastify the stream error reaches the global filter, which answers it.
 
-To handle the errors yourself, turn it off:
-
-```ts
-PoliPageModule.forRoot({
-  apiKey: process.env.POLI_PAGE_API_KEY!,
-  registerGlobalExceptionFilter: false,
-})
-```
-
-You can then catch them in a controller, or register the filter on a narrower scope with `@UseFilters(PoliPageExceptionFilter)`:
-
-```ts
-// src/invoice.controller.ts
-import { PoliPageError } from '@poli-page/sdk'
-
-try {
-  await this.poliPage.render.pdf(input)
-} catch (err) {
-  if (err instanceof PoliPageError) {
-    if (err.isAuthError())      throw new UnauthorizedException()
-    if (err.isRateLimitError()) throw new HttpException('Slow down', 429)
-    if (err.isNetworkError())   throw new HttpException('Upstream unreachable', 503)
-  }
-  throw err
-}
-```
+To handle the errors yourself, turn it off with `registerGlobalExceptionFilter: false`, as [`example-app/snippets/src/own-errors/app.module.ts`](example-app/snippets/src/own-errors/app.module.ts) does. You can then catch them in a controller, as [`example-app/snippets/src/own-errors/invoice.controller.ts`](example-app/snippets/src/own-errors/invoice.controller.ts) does with `isAuthError()`, `isRateLimitError()` and `isNetworkError()`, or register the filter on a narrower scope with `@UseFilters(PoliPageExceptionFilter)`.
 
 ## Example app
 
-A NestJS 12 app at [`example-app/`](./example-app/) covers the surface of the `@poli-page/sdk` it depends on: `auth.whoami` (`GET /me`), `render.pdf`, `render.pdfStream`, `render.preview` (`GET /render/preview`), `render.document` (`POST /documents` answers `200` with the descriptor and its `id`), `documents.get` redirect, `documents.preview`, `documents.thumbnails`, `documents.proof` (`GET /documents/:id/proof`), `documents.verify` (`GET /documents/:id/verify` verifies the SHA-256 the document recorded, `409` when it recorded none), `documents.delete`, plus a standalone `render-to-file` script. The successful render routes and the script use the `getting-started` project's `welcome` template, which every organization has in `sandbox`. `GET /errors/not-found` renders the template `does-not-exist` and answers `404` with code `TEMPLATE_NOT_FOUND`, showing the error's `code`, `status`, `message` and `requestId` through `PoliPageExceptionFilter`. The render routes (`GET /render/pdf`, `GET /render/stream`, `GET /render/preview`, `POST /render/file`, `POST /documents`) read the optional query parameters `project`, `template` and `name` (defaults `getting-started`, `welcome`, `SDK Demo`), and `GET /documents/:id/thumbnails` reads `width` (64 to 1200) and `format` (`png`, `jpeg`, `webp`); an out-of-range value answers `400`. A demo dashboard at `/` exercises each route interactively.
+A NestJS 12 app at [`example-app/`](./example-app/) covers the surface of the `@poli-page/sdk` it depends on, with a standalone `render-to-file` script. A demo dashboard at `/` exercises each route interactively.
+
+| Method | Route | SDK call | Answer |
+|---|---|---|---|
+| `GET` | `/me` | `auth.whoami` | The identity of the API key. |
+| `GET` | `/render/pdf` | `render.pdf` | The PDF, `inline`. |
+| `GET` | `/render/stream` | `render.pdfStream` | The PDF, streamed and `inline`. |
+| `GET` | `/render/preview` | `render.preview` | The HTML preview. |
+| `POST` | `/render/file` | `renderToFile` | The path and size of the PDF written on the server. |
+| `POST` | `/documents` | `render.document` | `200` with the descriptor and its `id`. |
+| `GET` | `/documents/{id}` | `documents.get` | A redirect to the stored PDF. |
+| `GET` | `/documents/{id}/preview` | `documents.preview` | The HTML preview of the document. |
+| `GET` | `/documents/{id}/thumbnails` | `documents.thumbnails` | Its page thumbnails. |
+| `GET` | `/documents/{id}/proof` | `documents.proof` | Its proof. |
+| `GET` | `/documents/{id}/verify` | `documents.verify` | Verifies the SHA-256 the document recorded, `409` when it recorded none. |
+| `DELETE` | `/documents/{id}` | `documents.delete` | `204`. |
+| `GET` | `/errors/not-found` | `render.pdf` | Renders the template `does-not-exist` and answers `404` with code `TEMPLATE_NOT_FOUND`, showing the error's `code`, `status`, `message` and `requestId` through `PoliPageExceptionFilter`. |
+
+The successful render routes and the script use the `getting-started` project's `welcome` template, which every organization has in `sandbox`. The render routes (`GET /render/pdf`, `GET /render/stream`, `GET /render/preview`, `POST /render/file`, `POST /documents`) read the optional query parameters `project`, `template` and `name` (defaults `getting-started`, `welcome`, `SDK Demo`), and `GET /documents/{id}/thumbnails` reads `width` (64 to 1200) and `format` (`png`, `jpeg`, `webp`); an out-of-range value answers `400`.
+
+[`example-app/snippets/`](example-app/snippets/) holds the code that this README links to and that the documentation site embeds. The app does not run it; its build type-checks it.
 
 The app reads `POLI_PAGE_API_KEY` (a `pp_sandbox_…` key) and, optionally, `POLI_PAGE_BASE_URL` and `DEMO_OUTPUT_DIR` (where `POST /render/file` writes the PDF, named after the template; defaults to `example-app/output`). Its Nest 12 CLI toolchain needs Node.js `^22.22.3`, `^24.15.0` or `>=26.0.0` (stricter than the package's own `>=22.12.0` floor); older Node 22 releases print an `EBADENGINE` warning on `npm install`.
 
@@ -263,7 +204,7 @@ Releases are cut by pushing a `vX.Y.Z` tag; see [RELEASING.md](RELEASING.md).
 
 ### Contract tests
 
-`tests/contract/contract.test.ts` runs the integration cases (`impl.*`) of the [Poli Page API contract](https://github.com/poli-page/api-contract) against the example app, with its SDK pointed at a local mock API. CI runs them against the contract version pinned in `api-contract.pin`, and every `impl` case must pass. The same file checks `example-app/public/demo-manifest.json` against the contract's demo routes with the contract's `check-consumer.py`, fetched from the pinned commit, so it needs `curl`, `python3` and network access. Locally, point `POLI_CONTRACT` at that `contract.json`; without it the suite fails:
+`tests/contract/contract.test.ts` runs the integration cases (`impl.*`) of the [Poli Page API contract](https://github.com/poli-page/api-contract) against the example app, with its SDK pointed at a local mock API. CI runs them against the contract version pinned in `api-contract.pin`, and every `impl` case must pass. The same file runs the contract's `check-consumer.py`, fetched from the pinned commit, so it needs `curl`, `python3` and network access: `example-app/public/demo-manifest.json` must list the contract's demo routes, this README and the documentation site must document each of them, and a pin moved since the last release needs a CHANGELOG entry. That last check reads the release tags: in a shallow clone, such as CI's, the test first fetches the history and the tags. Locally, point `POLI_CONTRACT` at that `contract.json`; without it the suite fails:
 
 ```bash
 POLI_CONTRACT=/path/to/contract.json npm test
