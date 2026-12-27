@@ -3,6 +3,10 @@ title: Client access
 description: Reach the Poli Page client from controllers and providers through PoliPageService, @InjectPoliPage() or the DI token.
 ---
 
+import { Code } from '@astrojs/starlight/components';
+import invoiceService from '@example-app/snippets/src/invoice.service.ts?raw';
+import rawClientService from '@example-app/snippets/src/raw-client/invoice.service.ts?raw';
+
 `PoliPageModule` is a `@Global()` module that binds one SDK client in the Nest container. Once the root module imports it, any controller or provider reaches that client in one of three ways, without importing the module again.
 
 ## PoliPageService
@@ -27,45 +31,11 @@ The module exports `PoliPageService` and `POLI_PAGE_CLIENT_TOKEN`. Every injecti
 
 ## Example
 
-```ts
-// src/invoice.service.ts
-import { Injectable } from '@nestjs/common'
-import { PoliPageService } from '@poli-page/nestjs'
-
-@Injectable()
-export class InvoiceService {
-  constructor(private readonly poliPage: PoliPageService) {}
-
-  render(invoiceNumber: string): Promise<Uint8Array> {
-    return this.poliPage.render.pdf({
-      project: 'billing',
-      template: 'invoice',
-      data: { invoiceNumber },
-    })
-  }
-}
-```
+<Code code={invoiceService} lang="ts" title="src/invoice.service.ts" />
 
 The same render with the raw client:
 
-```ts
-// src/invoice.service.ts
-import { Injectable } from '@nestjs/common'
-import { InjectPoliPage, type PoliPage } from '@poli-page/nestjs'
-
-@Injectable()
-export class InvoiceService {
-  constructor(@InjectPoliPage() private readonly client: PoliPage) {}
-
-  render(invoiceNumber: string): Promise<Uint8Array> {
-    return this.client.render.pdf({
-      project: 'billing',
-      template: 'invoice',
-      data: { invoiceNumber },
-    })
-  }
-}
-```
+<Code code={rawClientService} lang="ts" title="src/invoice.service.ts" />
 
 ## See also
 - [Configuration](../configuration/)

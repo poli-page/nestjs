@@ -3,7 +3,8 @@ title: Configuration
 description: The options PoliPageModule reads, how it validates them, and forRoot versus forRootAsync with ConfigService.
 ---
 
-import { Aside } from '@astrojs/starlight/components';
+import { Aside, Code } from '@astrojs/starlight/components';
+import appModule from '@example-app/snippets/src/config-service/app.module.ts?raw';
 
 You configure the integration through the options of `PoliPageModule.forRoot()`, or the options a `forRootAsync()` factory returns. The module validates them when the app boots and builds one SDK client from them.
 
@@ -41,27 +42,7 @@ With `forRootAsync`, put `registerGlobalExceptionFilter` at the top level of the
 
 ## Example
 
-```ts
-// src/app.module.ts
-import { Module } from '@nestjs/common'
-import { ConfigModule, ConfigService } from '@nestjs/config'
-import { PoliPageModule } from '@poli-page/nestjs'
-
-@Module({
-  imports: [
-    ConfigModule.forRoot(),
-    PoliPageModule.forRootAsync({
-      imports: [ConfigModule],
-      inject: [ConfigService],
-      useFactory: (config: ConfigService) => ({
-        apiKey: config.getOrThrow<string>('POLI_PAGE_API_KEY'),
-        baseUrl: config.get<string>('POLI_PAGE_BASE_URL'),
-      }),
-    }),
-  ],
-})
-export class AppModule {}
-```
+<Code code={appModule} lang="ts" title="src/app.module.ts" />
 
 ## See also
 - [Client access](../client-access/)
