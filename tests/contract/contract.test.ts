@@ -20,7 +20,7 @@
  *
  * Locally: `POLI_CONTRACT=/path/to/contract.json npm test`. A missing contract is an error.
  */
-import { describe, it, expect, beforeAll, beforeEach, afterAll, afterEach } from 'vitest'
+import { describe, it, expect, beforeAll, beforeEach, afterAll, afterEach, vi } from 'vitest'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
@@ -388,7 +388,14 @@ function methodOf(method: string): TestMethod {
 // ---------------------------------------------------------------------------
 
 function git(cwd: string, ...args: string[]): string {
-  return execFileSync('git', args, { cwd, encoding: 'utf8', timeout: CASE_TIMEOUT_MS }).trim()
+  // A git hook can export these, and they win over `cwd`.
+  const env = {
+    ...process.env,
+    GIT_DIR: undefined,
+    GIT_WORK_TREE: undefined,
+    GIT_INDEX_FILE: undefined,
+  }
+  return execFileSync('git', args, { cwd, env, encoding: 'utf8', timeout: CASE_TIMEOUT_MS }).trim()
 }
 
 /**
@@ -427,7 +434,10 @@ describe('fetchReleaseHistory', () => {
     dir = mkdtempSync(join(tmpdir(), 'release-history-'))
   })
 
-  afterEach(() => rmSync(dir, { recursive: true, force: true }))
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    rmSync(dir, { recursive: true, force: true })
+  })
 
   function commit(repo: string, message: string): void {
     const unsigned = ['-c', 'commit.gpgsign=false']
@@ -435,9 +445,19 @@ describe('fetchReleaseHistory', () => {
   }
 
   it.each([
-    { name: 'at a commit of the remote', localCommits: [] },
-    { name: 'with a commit the remote does not have', localCommits: ['not pushed'] },
-  ])('completes a shallow clone $name', ({ localCommits }) => {
+    { name: 'at a commit of the remote', localCommits: [], hookVariables: [] },
+    {
+      name: 'with a commit the remote does not have',
+      localCommits: ['not pushed'],
+      hookVariables: [],
+    },
+    {
+      name: 'when a git hook exports its variables',
+      localCommits: [],
+      hookVariables: ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE'],
+    },
+  ])('completes a shallow clone $name', ({ localCommits, hookVariables }) => {
+    for (const name of hookVariables) vi.stubEnv(name, join(dir, 'hook', name))
     const origin = join(dir, 'origin')
     const clone = join(dir, 'clone')
     git(dir, 'init', '--quiet', origin)
