@@ -1,3 +1,4 @@
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { Test } from '@nestjs/testing'
 import type { INestApplication } from '@nestjs/common'
 import request from 'supertest'
@@ -6,7 +7,7 @@ import { PoliPageModule, POLI_PAGE_CLIENT_TOKEN, type PoliPage } from '@poli-pag
 import { InvoiceController } from './invoice.controller'
 
 describe('InvoiceController', () => {
-  const pdf = jest.fn()
+  const pdf = vi.fn()
   const fakeClient = { render: { pdf }, documents: {} } as unknown as PoliPage
   let app: INestApplication
 

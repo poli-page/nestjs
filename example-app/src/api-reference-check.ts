@@ -1,5 +1,7 @@
 // Types only: the build fails when a declaration of snippets/api/, which the docs site's API page
 // shows, differs from the package's.
+// Both lockfiles must hold the same @nestjs/core version: `HttpAdapterHost` has private members, so
+// two versions of it are never the same type.
 import type * as pkg from '@poli-page/nestjs'
 import type * as decorator from '../snippets/api/InjectPoliPage'
 import type * as filter from '../snippets/api/PoliPageExceptionFilter'
