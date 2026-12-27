@@ -20,13 +20,14 @@
  *
  * Locally: `POLI_CONTRACT=/path/to/contract.json npm test`. A missing contract is an error.
  */
-import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import { describe, it, expect, beforeAll, beforeEach, afterAll, afterEach } from 'vitest'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import type { INestApplication, Type } from '@nestjs/common'
 import { Test } from '@nestjs/testing'
 import request from 'supertest'
@@ -386,18 +387,21 @@ function methodOf(method: string): TestMethod {
 // check-consumer.py
 // ---------------------------------------------------------------------------
 
-function git(...args: string[]): string {
-  return execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', timeout: CASE_TIMEOUT_MS }).trim()
+function git(cwd: string, ...args: string[]): string {
+  return execFileSync('git', args, { cwd, encoding: 'utf8', timeout: CASE_TIMEOUT_MS }).trim()
 }
 
 /**
  * `check-consumer.py docs` reads the release tags, and refuses a shallow clone. CI checks out one
- * commit without them, so fetch that commit's history and the tags. `--force`: the checkout of a
- * tag writes it as a lightweight one, and the fetch would refuse to replace it with the annotated one.
+ * commit without them, so fetch the history behind the clone's boundary commits, which the remote
+ * has even when HEAD is not pushed, and the tags. `--force`: the checkout of a tag writes it as a
+ * lightweight one, and the fetch would refuse to replace it with the annotated one.
  */
-function fetchReleaseHistory(): void {
-  if (git('rev-parse', '--is-shallow-repository') !== 'true') return
-  git('fetch', '--quiet', '--unshallow', '--tags', '--force', 'origin', git('rev-parse', 'HEAD'))
+function fetchReleaseHistory(root: string): void {
+  if (git(root, 'rev-parse', '--is-shallow-repository') !== 'true') return
+  const shallow = resolve(root, git(root, 'rev-parse', '--git-path', 'shallow'))
+  const boundary = readFileSync(shallow, 'utf8').trim().split('\n')
+  git(root, 'fetch', '--quiet', '--unshallow', '--tags', '--force', 'origin', ...boundary)
 }
 
 // ---------------------------------------------------------------------------
@@ -415,6 +419,42 @@ const contract = loadContract(contractPath)
 const implCases = contract.cases.filter(isImplCase)
 const passed: string[] = []
 
+describe('fetchReleaseHistory', () => {
+  const IDENTITY = ['-c', 'user.name=test', '-c', 'user.email=test@example.com']
+  let dir: string
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'release-history-'))
+  })
+
+  afterEach(() => rmSync(dir, { recursive: true, force: true }))
+
+  function commit(repo: string, message: string): void {
+    const unsigned = ['-c', 'commit.gpgsign=false']
+    git(repo, ...IDENTITY, ...unsigned, 'commit', '--quiet', '--allow-empty', '-m', message)
+  }
+
+  it.each([
+    { name: 'at a commit of the remote', localCommits: [] },
+    { name: 'with a commit the remote does not have', localCommits: ['not pushed'] },
+  ])('completes a shallow clone $name', ({ localCommits }) => {
+    const origin = join(dir, 'origin')
+    const clone = join(dir, 'clone')
+    git(dir, 'init', '--quiet', origin)
+    commit(origin, 'released')
+    const unsigned = ['-c', 'tag.gpgsign=false']
+    git(origin, ...IDENTITY, ...unsigned, 'tag', '-a', '-m', 'v1.0.0', 'v1.0.0')
+    commit(origin, 'unreleased')
+    git(dir, 'clone', '--quiet', '--depth', '1', pathToFileURL(origin).href, clone)
+    for (const message of localCommits) commit(clone, message)
+
+    fetchReleaseHistory(clone)
+
+    expect(git(clone, 'rev-parse', '--is-shallow-repository')).toBe('false')
+    expect(git(clone, 'describe', '--abbrev=0')).toBe('v1.0.0')
+  })
+})
+
 describe('check-consumer.py', () => {
   let dir: string
   let script: string
@@ -430,7 +470,7 @@ describe('check-consumer.py', () => {
       timeout: CASE_TIMEOUT_MS,
     })
     if (got.status !== 0) throw new Error(`${url}: ${got.error?.message ?? got.stderr}`)
-    fetchReleaseHistory()
+    fetchReleaseHistory(ROOT)
   }, CASE_TIMEOUT_MS)
 
   afterAll(() => rmSync(dir, { recursive: true, force: true }))
