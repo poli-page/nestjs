@@ -3,6 +3,9 @@ title: Observability
 description: Log and trace Poli Page requests from NestJS with the SDK's onRequest, onResponse, onRetry and onError callbacks.
 ---
 
+import { Code } from '@astrojs/starlight/components';
+import appModule from '@example-app/snippets/src/observability/app.module.ts?raw';
+
 The module passes four optional callbacks straight to the SDK client: `onRequest`, `onResponse`, `onRetry` and `onError`. They are the integration's only observability hooks; wire them to Nest's `Logger`, your metrics or your tracer in the module options.
 
 ## The callbacks
@@ -24,26 +27,7 @@ The callbacks are module options, so `forRootAsync` can build them from injected
 
 ## Example
 
-```ts
-// src/app.module.ts
-import { Logger, Module } from '@nestjs/common'
-import { PoliPageModule } from '@poli-page/nestjs'
-
-const logger = new Logger('PoliPage')
-
-@Module({
-  imports: [
-    PoliPageModule.forRoot({
-      apiKey: process.env.POLI_PAGE_API_KEY!,
-      onRequest: (event) => logger.debug(`${event.method} ${event.url} attempt=${event.attempt}`),
-      onResponse: (event) => logger.log(`${event.status} in ${event.durationMs}ms requestId=${event.requestId ?? '-'}`),
-      onRetry: (event) => logger.warn(`retry in ${event.delayMs}ms: ${event.reason.code}`),
-      onError: (err) => logger.error(`${err.code} requestId=${err.requestId ?? '-'}: ${err.message}`),
-    }),
-  ],
-})
-export class AppModule {}
-```
+<Code code={appModule} lang="ts" title="src/app.module.ts" />
 
 ## See also
 - [Configuration](../../concepts/configuration/)

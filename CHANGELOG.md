@@ -17,7 +17,7 @@ All notable changes to `@poli-page/nestjs` are documented here. Format follows [
 - Example app: `POST /documents` answers `200` (was `201`), as the contract's `impl.render-document` expects, and its body carries the document's `id`, which the demo dashboard reads.
 
 - Example app: runs NestJS 12 (`@nestjs/common`, `@nestjs/core`, `@nestjs/platform-express` `^12.6.3`, `@nestjs/cli` `^12.0.15`) on TypeScript 6, and compiles with `module`/`moduleResolution` `NodeNext` so the CommonJS app can load the ESM-only Nest 12 packages. No effect on the published package.
-- Documentation: the README links to TypeScript files of `example-app/snippets/` in place of its inline code, and the Install, Quick start, Client access, Configuration and Responses pages embed them; the example app's build type-checks them. The README and the Responses page list the example app's routes, and the contract test checks that each demo route of the contract is documented (`check-consumer.py docs`).
+- Documentation: the README links to TypeScript files of `example-app/snippets/` in place of its inline code, and the Install, Quick start, Client access, Configuration, Responses, Errors, Observability, Testing and API pages embed them; the example app's build type-checks them, and fails when a declaration of the API page differs from the package's. The API page now lists `PoliPageService.auth` and every `render` and `documents` method. The README and the Responses page list the example app's routes, and the contract test checks that each demo route of the contract is documented (`check-consumer.py docs`).
 
 ## [0.17.0] - 2026-12-01
 

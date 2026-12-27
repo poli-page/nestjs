@@ -10,6 +10,10 @@ const DOCS_PAGES = [
   'concepts/responses',
   'getting-started/install',
   'getting-started/quick-start',
+  'production/errors',
+  'production/observability',
+  'production/testing',
+  'reference/api',
 ].map((page) => `docs/src/content/docs/${page}.mdx`)
 
 /** GitHub cannot embed a file in README.md, so it links to them. */
