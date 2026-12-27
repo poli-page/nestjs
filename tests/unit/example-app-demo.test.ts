@@ -125,6 +125,7 @@ describe('render and document creation routes', () => {
     { label: 'GET /render/pdf', method: 'get', path: '/render/pdf' },
     { label: 'GET /render/stream', method: 'get', path: '/render/stream' },
     { label: 'POST /documents', method: 'post', path: '/documents' },
+    { label: 'GET /render/preview', method: 'get', path: '/render/preview' },
   ] as const
 
   describe.each(routes)('$label', ({ method, path }) => {
@@ -310,6 +311,7 @@ describe('the demo explorer', () => {
     'render-pdf': 'src/render/render.controller.ts',
     'render-stream': 'src/render/render.controller.ts',
     'render-file': 'src/render/render.controller.ts',
+    'render-preview': 'src/render/render.controller.ts',
     'document-store': 'src/documents/document.controller.ts',
     'document-get': 'src/documents/document.controller.ts',
     'document-preview': 'src/documents/document.controller.ts',
@@ -317,6 +319,7 @@ describe('the demo explorer', () => {
     'document-proof': 'src/documents/document.controller.ts',
     'document-verify': 'src/documents/document.controller.ts',
     'document-delete': 'src/documents/document.controller.ts',
+    'auth-whoami': 'src/auth/auth.controller.ts',
     'error-not-found': 'src/errors/error.controller.ts',
   }
 
@@ -373,6 +376,7 @@ describe('the demo explorer', () => {
       'GET /render/pdf',
       'GET /render/stream',
       'POST /render/file',
+      'GET /render/preview',
       'POST /documents',
       'GET /documents/{id}',
       'GET /documents/{id}/preview',
@@ -380,6 +384,7 @@ describe('the demo explorer', () => {
       'GET /documents/{id}/proof',
       'GET /documents/{id}/verify',
       'DELETE /documents/{id}',
+      'GET /me',
       'GET /errors/not-found',
     ])
     expect(manifest.calls.map((c) => c.id)).toEqual(Object.keys(HANDLERS))
@@ -395,6 +400,15 @@ describe('the demo explorer', () => {
       expect(normalize(source)).toContain(normalize(code))
     },
   )
+
+  it('puts every call in a group the kit draws', () => {
+    const source = readFileSync(join(KIT, 'demo.js'), 'utf8')
+    const list = /const GROUPS = \[([^\]]*)\]/.exec(source)?.[1] ?? ''
+    const drawn = [...list.matchAll(/'([^']+)'/g)].map((match) => match[1])
+    expect(drawn.length).toBeGreaterThan(0)
+    const hidden = manifest.calls.filter((call) => !drawn.includes(call.group))
+    expect(hidden.map((call) => call.id)).toEqual([])
+  })
 
   it('shows the client setup verbatim from AppModule', () => {
     const source = readFileSync(join(EXAMPLE_APP, 'src/app.module.ts'), 'utf8')

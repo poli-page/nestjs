@@ -6,12 +6,15 @@ All notable changes to `@poli-page/nestjs` are documented here. Format follows [
 
 ### Added
 
+- `PoliPageService.auth`: the SDK's `client.auth` (`whoami`).
+- Example app: `GET /me` answers `auth.whoami` and `GET /render/preview` answers `render.preview`. The demo dashboard lists both.
 - Example app: `GET /documents/:id/proof` answers `documents.proof`, and `GET /documents/:id/verify` answers `documents.verify` with the SHA-256 the document recorded (`409` when it recorded none). The demo dashboard lists both.
 
 ### Changed
 
-- Contract tests: CI runs the integration cases of the Poli Page API contract v0.26.0-dev.1 (was v0.23.0), the contract sdk-node main pins at the commit in the new root `sdk.pin` (`1d213ab6d011950154a8f2c1783b5cc228fc2d08`). The suite compares the JSON body of an expected request when the case gives one. `impl.auth-whoami` and `impl.render-preview` are in `tests/contract-skip.json`: `auth.whoami` and `render.preview` are on sdk-node main but in no published `@poli-page/sdk`, which the package still depends on (`^0.19.0`).
-- Example app: `POST /documents` answers `200` (was `201`), as the contract's `impl.render-document` expects.
+- `@poli-page/sdk` is installed from the sdk-node commit in the root `sdk.pin` (`87163805183f4d6c57fb7c7ee11be5f392084be1`, version 0.29.0) instead of npm `^0.19.0`, until a release requires a published version again.
+- Contract tests: CI runs the integration cases of the Poli Page API contract v0.29.0 (was v0.23.0), the contract that sdk-node commit pins. Every `impl` case must pass, a missing contract fails the suite, and `tests/contract-skip.json` is gone.
+- Example app: `POST /documents` answers `200` (was `201`), as the contract's `impl.render-document` expects, and its body carries the document's `id`, which the demo dashboard reads.
 
 - Example app: runs NestJS 12 (`@nestjs/common`, `@nestjs/core`, `@nestjs/platform-express` `^12.6.3`, `@nestjs/cli` `^12.0.15`) on TypeScript 6, and compiles with `module`/`moduleResolution` `NodeNext` so the CommonJS app can load the ESM-only Nest 12 packages. No effect on the published package.
 

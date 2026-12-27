@@ -1,7 +1,7 @@
 import { statSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { Controller, Get, Header, Post, Query } from '@nestjs/common'
-import { PoliPageService, PoliPagePdfFile } from '@poli-page/nestjs'
+import { PoliPageService, PoliPagePdfFile, previewResponse } from '@poli-page/nestjs'
 import { renderToFile } from '@poli-page/sdk/node'
 import { demoPdfFilename, demoRenderInput } from '../demo/demo-input'
 
@@ -25,6 +25,15 @@ export class RenderController {
     const input = demoRenderInput(query)
     const stream = await this.poliPage.render.pdfStream(input)
     return new PoliPagePdfFile(stream, { filename: demoPdfFilename(input), inline: true })
+  }
+
+  @Get('preview')
+  @Header('Content-Type', 'text/html; charset=utf-8')
+  @Header('Cache-Control', 'no-store, private')
+  @Header('X-Content-Type-Options', 'nosniff')
+  async preview(@Query() query: Record<string, unknown>): Promise<string> {
+    const result = await this.poliPage.render.preview(demoRenderInput(query))
+    return previewResponse(result.html).html
   }
 
   @Post('file')
