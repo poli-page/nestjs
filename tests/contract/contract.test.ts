@@ -485,13 +485,12 @@ describe('check-consumer.py', () => {
     const [commit] = readFileSync(CONTRACT_PIN, 'utf8').split(' ')
     const url = `https://raw.githubusercontent.com/poli-page/api-contract/${commit}/check-consumer.py`
     // Retried like the workflows' download of contract.json.
-    const got = spawnSync('curl', ['-fsSL', '--retry', '3', '-o', script, url], {
+    const got = spawnSync('curl', ['-fsSL', '--retry', '12', '--retry-delay', '5', '--retry-max-time', '90', '-o', script, url], {
       encoding: 'utf8',
-      timeout: CASE_TIMEOUT_MS,
     })
     if (got.status !== 0) throw new Error(`${url}: ${got.error?.message ?? got.stderr}`)
     fetchReleaseHistory(ROOT)
-  }, CASE_TIMEOUT_MS)
+  }, 120_000)
 
   afterAll(() => rmSync(dir, { recursive: true, force: true }))
 
