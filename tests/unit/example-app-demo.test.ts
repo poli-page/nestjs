@@ -246,6 +246,8 @@ describe('GET /documents/:id/thumbnails', () => {
   it.each([
     { query: 'width=abc', message: 'Query parameter "width" must be an integer' },
     { query: 'width=100.5', message: 'Query parameter "width" must be an integer' },
+    { query: 'width=9007199254740993', message: 'Query parameter "width" must be an integer' },
+    { query: `width=${'9'.repeat(400)}`, message: 'Query parameter "width" must be an integer' },
     { query: 'format=gif', message: 'Query parameter "format" must be one of png, jpeg, webp' },
   ])('answers the VALIDATION_ERROR payload for $query', async ({ query, message }) => {
     const res = await request(app.getHttpServer()).get(`/documents/doc_1/thumbnails?${query}`)
