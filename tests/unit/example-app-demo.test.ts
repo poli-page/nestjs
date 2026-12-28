@@ -221,32 +221,44 @@ describe('GET /documents/:id/thumbnails', () => {
     return (call!.body as { thumbnails?: unknown }).thumbnails
   }
 
-  it('keeps width 480 and format png without parameters', async () => {
-    await request(app.getHttpServer()).get('/documents/doc_1/thumbnails')
-    expect(thumbnailOptions()).toEqual({ width: 480, format: 'png' })
-  })
-
   it.each([
-    { width: '64', format: 'jpeg' },
-    { width: '1200', format: 'webp' },
-    { width: '300', format: 'png' },
-  ])('passes width=$width and format=$format to the SDK', async ({ width, format }) => {
-    const res = await request(app.getHttpServer()).get(
-      `/documents/doc_1/thumbnails?width=${width}&format=${format}`,
-    )
+    { label: 'no parameter', query: '' },
+    { label: 'empty parameters', query: '?width=&format=' },
+  ])('sends no option for $label', async ({ query }) => {
+    const res = await request(app.getHttpServer()).get(`/documents/doc_1/thumbnails${query}`)
     expect(res.status).toBe(200)
-    expect(thumbnailOptions()).toEqual({ width: Number(width), format })
+    expect(sentInputs()).toEqual([{}])
   })
 
   it.each([
-    { label: 'width below 64', query: 'width=63' },
-    { label: 'width above 1200', query: 'width=1201' },
-    { label: 'width not a number', query: 'width=wide' },
-    { label: 'width not an integer', query: 'width=100.5' },
-    { label: 'unknown format', query: 'format=gif' },
+    { query: 'width=300&format=png', sent: { width: 300, format: 'png' } },
+    { query: 'width=300', sent: { width: 300 } },
+    { query: 'format=webp', sent: { format: 'webp' } },
+    { query: 'width=1500', sent: { width: 1500 } },
+    { query: 'width=1&format=jpeg', sent: { width: 1, format: 'jpeg' } },
+    { query: 'width=-5', sent: { width: -5 } },
+  ])('sends only the options of $query', async ({ query, sent }) => {
+    const res = await request(app.getHttpServer()).get(`/documents/doc_1/thumbnails?${query}`)
+    expect(res.status).toBe(200)
+    expect(thumbnailOptions()).toEqual(sent)
+  })
+
+  it.each([
+    { query: 'width=abc', message: 'Query parameter "width" must be an integer' },
+    { query: 'width=100.5', message: 'Query parameter "width" must be an integer' },
+    { query: 'format=gif', message: 'Query parameter "format" must be one of png, jpeg, webp' },
+  ])('answers the VALIDATION_ERROR payload for $query', async ({ query, message }) => {
+    const res = await request(app.getHttpServer()).get(`/documents/doc_1/thumbnails?${query}`)
+    expect(res.status).toBe(400)
+    expect(res.headers['content-type']).toMatch(/application\/json/)
+    expect(res.body).toEqual({ code: 'VALIDATION_ERROR', message, status: 400, requestId: null })
+    expect(recorded).toEqual([])
+  })
+
+  it.each([
     { label: 'repeated width', query: 'width=64&width=128' },
     { label: 'repeated format', query: 'format=png&format=jpeg' },
-  ])('answers 400 with a JSON body for $label', async ({ query }) => {
+  ])('answers 400 with a JSON body for a $label', async ({ query }) => {
     const res = await request(app.getHttpServer()).get(`/documents/doc_1/thumbnails?${query}`)
     expect(res.status).toBe(400)
     expect(res.headers['content-type']).toMatch(/application\/json/)

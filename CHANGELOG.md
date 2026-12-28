@@ -12,6 +12,7 @@ All notable changes to `@poli-page/nestjs` are documented here. Format follows [
 
 ### Changed
 
+- Example app: `GET /documents/:id/thumbnails` sends `width` and `format` only when the query has them (was `480` and `png` by default) and no longer limits `width` to 64 to 1200: the API validates it. A width that is not an integer, or an unknown format, answers `400` with `{ code: "VALIDATION_ERROR", message, status: 400, requestId: null }`.
 - `@poli-page/sdk` is installed from the sdk-node commit in the root `sdk.pin` (`e95682143c33e3900cb221600f23308828ab16d5`, version 0.29.0) instead of npm `^0.19.0`, until a release requires a published version again.
 - Contract tests: CI runs the integration cases of the Poli Page API contract v0.31.0 (was v0.23.0), the contract that sdk-node commit pins. Every `impl` case must pass, a missing contract fails the suite, and `tests/contract-skip.json` is gone. The example app's demo manifest is checked against the contract's demo routes with the contract's `check-consumer.py`; `npm test` now needs `curl`, `python3` and network access.
 - Example app: `POST /documents` answers `200` (was `201`), as the contract's `impl.render-document` expects, and its body carries the document's `id`, which the demo dashboard reads.

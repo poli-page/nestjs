@@ -7,9 +7,6 @@ export const DEFAULT_NAME = 'SDK Demo'
 export const THUMBNAIL_FORMATS = ['png', 'jpeg', 'webp'] as const
 export type ThumbnailFormat = (typeof THUMBNAIL_FORMATS)[number]
 
-export const THUMBNAIL_MIN_WIDTH = 64
-export const THUMBNAIL_MAX_WIDTH = 1200
-
 export interface DemoRenderInput {
   project: string
   template: string
@@ -40,26 +37,34 @@ export function demoPdfFilename(input: DemoRenderInput): string {
   return /^[\w-]+$/.test(input.template) ? `${input.template}.pdf` : `${DEFAULT_TEMPLATE}.pdf`
 }
 
-/** The thumbnail options: `?width=64..1200&format=png|jpeg|webp`, defaulting to 480 and png. */
+/** The 400 of a thumbnail option the app refuses, in the shape of a `PoliPageError` payload. */
+function invalidOption(message: string): BadRequestException {
+  return new BadRequestException({
+    code: 'VALIDATION_ERROR',
+    message,
+    status: 400,
+    requestId: null,
+  })
+}
+
+/**
+ * The thumbnail options: `?width=<integer>&format=png|jpeg|webp`. Only those given are sent;
+ * the API checks the width's range.
+ */
 export function thumbnailOptions(query: Record<string, unknown>): {
-  width: number
-  format: ThumbnailFormat
+  width?: number
+  format?: ThumbnailFormat
 } {
-  const rawWidth = single(query, 'width')
-  let width = 480
-  if (rawWidth !== undefined) {
-    width = Number(rawWidth)
-    if (!/^\d+$/.test(rawWidth) || width < THUMBNAIL_MIN_WIDTH || width > THUMBNAIL_MAX_WIDTH) {
-      throw new BadRequestException(
-        `Query parameter "width" must be a whole number from ${THUMBNAIL_MIN_WIDTH} to ${THUMBNAIL_MAX_WIDTH}`,
-      )
-    }
+  const width = single(query, 'width')
+  if (width !== undefined && !/^-?\d+$/.test(width)) {
+    throw invalidOption('Query parameter "width" must be an integer')
   }
-  const rawFormat = single(query, 'format') ?? 'png'
-  if (!(THUMBNAIL_FORMATS as readonly string[]).includes(rawFormat)) {
-    throw new BadRequestException(
-      `Query parameter "format" must be one of ${THUMBNAIL_FORMATS.join(', ')}`,
-    )
+  const format = single(query, 'format')
+  if (format !== undefined && !(THUMBNAIL_FORMATS as readonly string[]).includes(format)) {
+    throw invalidOption(`Query parameter "format" must be one of ${THUMBNAIL_FORMATS.join(', ')}`)
   }
-  return { width, format: rawFormat as ThumbnailFormat }
+  return {
+    ...(width !== undefined && { width: Number(width) }),
+    ...(format !== undefined && { format: format as ThumbnailFormat }),
+  }
 }
