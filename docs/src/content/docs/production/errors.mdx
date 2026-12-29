@@ -3,6 +3,9 @@ title: Errors
 description: How PoliPageExceptionFilter answers SDK errors as JSON, which status each error gets, and how to handle them yourself.
 ---
 
+import { Code } from '@astrojs/starlight/components';
+import invoiceController from '@example-app/snippets/src/own-errors/invoice.controller.ts?raw';
+
 Every SDK failure is a `PoliPageError`. `PoliPageModule` registers `PoliPageExceptionFilter` as a global filter by default, so a `PoliPageError` that leaves a controller answers a JSON body with a matching HTTP status instead of Nest's generic `500`.
 
 ## The error
@@ -45,36 +48,7 @@ Set `registerGlobalExceptionFilter: false` to turn the global filter off. You ca
 
 ## Example
 
-```ts
-// src/invoice.controller.ts
-import { Controller, Get, HttpException, Param, UnauthorizedException } from '@nestjs/common'
-import { PoliPageError } from '@poli-page/sdk'
-import { PoliPagePdfFile, PoliPageService } from '@poli-page/nestjs'
-
-@Controller('invoices')
-export class InvoiceController {
-  constructor(private readonly poliPage: PoliPageService) {}
-
-  @Get(':id')
-  async pdf(@Param('id') id: string): Promise<PoliPagePdfFile> {
-    try {
-      const bytes = await this.poliPage.render.pdf({
-        project: 'billing',
-        template: 'invoice',
-        data: { invoiceNumber: id },
-      })
-      return new PoliPagePdfFile(bytes, { filename: `invoice-${id}.pdf` })
-    } catch (err) {
-      if (err instanceof PoliPageError) {
-        if (err.isAuthError()) throw new UnauthorizedException()
-        if (err.isRateLimitError()) throw new HttpException('Slow down', 429)
-        if (err.isNetworkError()) throw new HttpException('Upstream unreachable', 503)
-      }
-      throw err
-    }
-  }
-}
-```
+<Code code={invoiceController} lang="ts" title="src/invoice.controller.ts" />
 
 This controller handles some errors itself; with the global filter left on, the other `PoliPageError`s it rethrows still answer the JSON above.
 
