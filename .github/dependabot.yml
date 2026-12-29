@@ -12,11 +12,15 @@
 #   target (e.g. `versions: ['>=3']`). Put the '*' ignore back once it merges.
 # - Never `open-pull-requests-limit: 0`: it suppressed security PRs in
 #   poli-page/poli-page.
+# - npm entries never rebase: each rebuild re-resolves transitive versions, and
+#   a fresh one restarts the auto loop's 3-day release-age wait (#109). The loop
+#   merges main into the PR itself.
 
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
+    rebase-strategy: disabled
     schedule:
       interval: weekly
     labels:
@@ -36,6 +40,7 @@ updates:
           - "*"
   - package-ecosystem: npm
     directory: /example-app
+    rebase-strategy: disabled
     schedule:
       interval: weekly
     labels:
@@ -80,6 +85,7 @@ updates:
     # Docs site and tooling: no version updates, security updates grouped.
     directories:
       - /docs
+    rebase-strategy: disabled
     schedule:
       interval: weekly
       day: monday
