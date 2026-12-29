@@ -57,7 +57,7 @@ export function thumbnailOptions(query: Record<string, unknown>): {
 } {
   const width = single(query, 'width')
   if (width !== undefined && !(/^-?\d+$/.test(width) && Number.isSafeInteger(Number(width)))) {
-    throw invalidOption('Query parameter "width" must be an integer')
+    throw invalidOption('width must be an integer')
   }
   const format = single(query, 'format')
   if (format !== undefined && !(THUMBNAIL_FORMATS as readonly string[]).includes(format)) {

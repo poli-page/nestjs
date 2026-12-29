@@ -16,7 +16,9 @@
  * The contract's own `check-consumer.py`, fetched from the commit `api-contract.pin` names, checks
  * the repository (it needs network access, `curl` and `python3`): the example app's demo manifest
  * lists the contract's demo routes, no more and no fewer; README.md and the docs site document
- * every one of them; and a pin moved since the last release is announced in the CHANGELOG.
+ * every one of them; a pin moved since the last release is announced in the CHANGELOG; the pin's
+ * label is a tag of the contract on the pinned commit; and the SDK commit `sdk.pin` names pins the
+ * same contract commit.
  *
  * Locally: `POLI_CONTRACT=/path/to/contract.json npm test`. A missing contract is an error.
  */
@@ -34,10 +36,10 @@ import request from 'supertest'
 import { ROOT } from '../unit/fixtures/repo-files'
 
 // ---------------------------------------------------------------------------
-// Contract format 4 (README of poli-page/api-contract)
+// Contract format 6 (README of poli-page/api-contract)
 // ---------------------------------------------------------------------------
 
-const KNOWN_FORMAT_VERSION = 4
+const KNOWN_FORMAT_VERSION = 6
 
 /** The example app's key: a well-formed sandbox key, `pp_sandbox_` + 32 hex. */
 const TEST_API_KEY = 'pp_sandbox_0123456789abcdef0123456789abcdef'
@@ -540,6 +542,10 @@ describe('check-consumer.py', () => {
 
     expect(checkConsumer(['docs'], file)).toEqual({ status, output })
   })
+
+  it('pins: the SDK commit sdk.pin names tests the contract api-contract.pin names', () => {
+    expect(checkConsumer(['pins', '--sdk', 'poli-page/sdk-node'])).toEqual({ status: 0, output: '' })
+  }, 120_000)
 })
 
 describe('API contract', () => {
