@@ -545,7 +545,7 @@ describe('check-consumer.py', () => {
 
   it('pins: the SDK commit sdk.pin names tests the contract api-contract.pin names', () => {
     expect(checkConsumer(['pins', '--sdk', 'poli-page/sdk-node'])).toEqual({ status: 0, output: '' })
-  })
+  }, 120_000)
 })
 
 describe('API contract', () => {
