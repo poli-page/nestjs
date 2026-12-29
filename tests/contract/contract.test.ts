@@ -525,22 +525,24 @@ describe('check-consumer.py', () => {
     })
   })
 
-  it.each([
-    { name: 'documents every demo route, and a moved pin', added: {}, status: 0, output: '' },
-    {
-      name: 'fails on an undocumented demo route',
-      added: { 'left.behind': { method: 'GET', path: '/left/behind' } },
+  it('docs: documents every demo route, and a moved pin', () => {
+    expect(checkConsumer(['docs'])).toEqual({ status: 0, output: '' })
+  })
+
+  it('docs: fails on an undocumented demo route', () => {
+    const file = join(dir, 'contract.json')
+    const added = { 'left.behind': { method: 'GET', path: '/left/behind' } }
+    writeFileSync(file, JSON.stringify({ ...contract, implDemo: { ...contract.implDemo, ...added } }))
+    const [commit] = readFileSync(CONTRACT_PIN, 'utf8').split(' ')
+
+    // The extended copy is itself refused: `docs` wants the pinned contract.
+    expect(checkConsumer(['docs'], file)).toEqual({
       status: 1,
       output:
         'README.md: GET /left/behind is not documented\n' +
-        'docs/src/content/docs: GET /left/behind is not documented\n',
-    },
-  ])('docs: $name', ({ added, status, output }) => {
-    const file = join(dir, 'contract.json')
-    const extended = { ...contract, implDemo: { ...contract.implDemo, ...added } }
-    writeFileSync(file, JSON.stringify(extended))
-
-    expect(checkConsumer(['docs'], file)).toEqual({ status, output })
+        'docs/src/content/docs: GET /left/behind is not documented\n' +
+        `${file} is not the contract.json of poli-page/api-contract at ${commit}\n`,
+    })
   })
 
   it('pins: the SDK commit sdk.pin names tests the contract api-contract.pin names', () => {
