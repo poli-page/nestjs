@@ -1,6 +1,6 @@
 /**
  * The example app's demo routes take `project`, `template` and `name` (and, for thumbnails,
- * `width` and `format`) from the query. The real `AppModule` runs against a local HTTP server
+ * `shortSide` and `format`) from the query. The real `AppModule` runs against a local HTTP server
  * that stands in for the Poli Page API and records what the SDK sends.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -223,7 +223,7 @@ describe('GET /documents/:id/thumbnails', () => {
 
   it.each([
     { label: 'no parameter', query: '' },
-    { label: 'empty parameters', query: '?width=&format=' },
+    { label: 'empty parameters', query: '?shortSide=&format=' },
   ])('sends no option for $label', async ({ query }) => {
     const res = await request(app.getHttpServer()).get(`/documents/doc_1/thumbnails${query}`)
     expect(res.status).toBe(200)
@@ -231,12 +231,14 @@ describe('GET /documents/:id/thumbnails', () => {
   })
 
   it.each([
-    { query: 'width=300&format=png', sent: { width: 300, format: 'png' } },
-    { query: 'width=300', sent: { width: 300 } },
+    { query: 'shortSide=300&format=png', sent: { shortSide: 300, format: 'png' } },
+    { query: 'shortSide=300', sent: { shortSide: 300 } },
     { query: 'format=webp', sent: { format: 'webp' } },
-    { query: 'width=1500', sent: { width: 1500 } },
-    { query: 'width=1&format=jpeg', sent: { width: 1, format: 'jpeg' } },
-    { query: 'width=-5', sent: { width: -5 } },
+    { query: 'shortSide=1500', sent: { shortSide: 1500 } },
+    { query: 'shortSide=1&format=jpeg', sent: { shortSide: 1, format: 'jpeg' } },
+    { query: 'shortSide=-5', sent: { shortSide: -5 } },
+    // The deprecated option is not a parameter of the route any more.
+    { query: 'width=300&format=png', sent: { format: 'png' } },
   ])('sends only the options of $query', async ({ query, sent }) => {
     const res = await request(app.getHttpServer()).get(`/documents/doc_1/thumbnails?${query}`)
     expect(res.status).toBe(200)
@@ -244,10 +246,10 @@ describe('GET /documents/:id/thumbnails', () => {
   })
 
   it.each([
-    { query: 'width=abc', message: 'width must be an integer' },
-    { query: 'width=100.5', message: 'width must be an integer' },
-    { query: 'width=9007199254740993', message: 'width must be an integer' },
-    { query: `width=${'9'.repeat(400)}`, message: 'width must be an integer' },
+    { query: 'shortSide=abc', message: 'shortSide must be an integer' },
+    { query: 'shortSide=100.5', message: 'shortSide must be an integer' },
+    { query: 'shortSide=9007199254740993', message: 'shortSide must be an integer' },
+    { query: `shortSide=${'9'.repeat(400)}`, message: 'shortSide must be an integer' },
     { query: 'format=gif', message: 'Query parameter "format" must be one of png, jpeg, webp' },
   ])('answers the VALIDATION_ERROR payload for $query', async ({ query, message }) => {
     const res = await request(app.getHttpServer()).get(`/documents/doc_1/thumbnails?${query}`)
@@ -258,7 +260,7 @@ describe('GET /documents/:id/thumbnails', () => {
   })
 
   it.each([
-    { label: 'repeated width', query: 'width=64&width=128' },
+    { label: 'repeated shortSide', query: 'shortSide=64&shortSide=128' },
     { label: 'repeated format', query: 'format=png&format=jpeg' },
   ])('answers 400 with a JSON body for a $label', async ({ query }) => {
     const res = await request(app.getHttpServer()).get(`/documents/doc_1/thumbnails?${query}`)
@@ -422,6 +424,15 @@ describe('the demo explorer', () => {
     expect(drawn.length).toBeGreaterThan(0)
     const hidden = manifest.calls.filter((call) => !drawn.includes(call.group))
     expect(hidden.map((call) => call.id)).toEqual([])
+  })
+
+  it('has a kit input for every field of every call', () => {
+    const source = readFileSync(join(KIT, 'demo.js'), 'utf8')
+    const block = /const FIELDS = \{([\s\S]*?)\n\};/.exec(source)?.[1] ?? ''
+    const inputs = [...block.matchAll(/^\t(\w+):/gm)].map((match) => match[1])
+    expect(inputs.length).toBeGreaterThan(0)
+    const missing = manifest.calls.flatMap((call) => call.fields).filter((f) => !inputs.includes(f))
+    expect(missing).toEqual([])
   })
 
   it('shows the client setup verbatim from AppModule', () => {

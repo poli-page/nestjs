@@ -48,23 +48,26 @@ function invalidOption(message: string): BadRequestException {
 }
 
 /**
- * The thumbnail options: `?width=<integer>&format=png|jpeg|webp`. Only those given are sent;
- * the API checks the width's range.
+ * The thumbnail options: `?shortSide=<integer>&format=png|jpeg|webp`. Only those given are sent;
+ * the API checks the short side's range.
  */
 export function thumbnailOptions(query: Record<string, unknown>): {
-  width?: number
+  shortSide?: number
   format?: ThumbnailFormat
 } {
-  const width = single(query, 'width')
-  if (width !== undefined && !(/^-?\d+$/.test(width) && Number.isSafeInteger(Number(width)))) {
-    throw invalidOption('width must be an integer')
+  const shortSide = single(query, 'shortSide')
+  if (
+    shortSide !== undefined &&
+    !(/^-?\d+$/.test(shortSide) && Number.isSafeInteger(Number(shortSide)))
+  ) {
+    throw invalidOption('shortSide must be an integer')
   }
   const format = single(query, 'format')
   if (format !== undefined && !(THUMBNAIL_FORMATS as readonly string[]).includes(format)) {
     throw invalidOption(`Query parameter "format" must be one of ${THUMBNAIL_FORMATS.join(', ')}`)
   }
   return {
-    ...(width !== undefined && { width: Number(width) }),
+    ...(shortSide !== undefined && { shortSide: Number(shortSide) }),
     ...(format !== undefined && { format: format as ThumbnailFormat }),
   }
 }
