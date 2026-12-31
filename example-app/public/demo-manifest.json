@@ -106,7 +106,7 @@
       "method": "GET",
       "route": "/documents/{id}/thumbnails",
       "fields": [
-        "width",
+        "shortSide",
         "format"
       ],
       "code": "return this.poliPage.documents.thumbnails(id, thumbnailOptions(query))",

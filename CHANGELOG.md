@@ -7,14 +7,15 @@ All notable changes to `@poli-page/nestjs` are documented here. Format follows [
 ### Added
 
 - `PoliPageService.auth`: the SDK's `client.auth` (`whoami`).
+- `documents.thumbnails` takes `shortSide`, from the new SDK; its `width` is deprecated, and the API refuses both together.
 - Example app: `GET /me` answers `auth.whoami` and `GET /render/preview` answers `render.preview`. The demo dashboard lists both.
 - Example app: `GET /documents/:id/proof` answers `documents.proof`, and `GET /documents/:id/verify` answers `documents.verify` with the SHA-256 the document recorded (`409` when it recorded none). The demo dashboard lists both.
 
 ### Changed
 
-- Example app: `GET /documents/:id/thumbnails` sends `width` and `format` only when the query has them (was `480` and `png` by default) and no longer limits `width` to 64 to 1200: the API validates it. A width that is not an integer (`width must be an integer`), or an unknown format, answers `400` with `{ code: "VALIDATION_ERROR", message, status: 400, requestId: null }`.
-- `@poli-page/sdk` is installed from the sdk-node commit in the root `sdk.pin` (`fe02a3d176fb1427d7b82f1d467e8e4f1883800f`, version 0.32.0) instead of npm `^0.19.0`, until a release requires a published version again.
-- Contract tests: CI runs the integration cases of the Poli Page API contract v0.32.0-dev.11 (was v0.23.0), the contract that sdk-node commit pins. Every `impl` case must pass, a missing contract fails the suite, and `tests/contract-skip.json` is gone. The example app's demo manifest is checked against the contract's demo routes with the contract's `check-consumer.py`, which also checks that `api-contract.pin` names the contract commit that sdk-node commit pins; `npm test` now needs `curl`, `python3` and network access.
+- Example app: `GET /documents/:id/thumbnails` takes `shortSide` (the short side of each page in pixels) in place of `width`, which the API deprecates and the route now ignores. It sends `shortSide` and `format` only when the query has them (was `width=480` and `format=png` by default) and no longer limits the size to 64 to 1200: the API validates it. A short side that is not an integer (`shortSide must be an integer`), or an unknown format, answers `400` with `{ code: "VALIDATION_ERROR", message, status: 400, requestId: null }`.
+- `@poli-page/sdk` is installed from the sdk-node commit in the root `sdk.pin` (`4205416fe13263bdaaa6d56086da5b66d88cc67a`, version 0.32.0) instead of npm `^0.19.0`, until a release requires a published version again.
+- Contract tests: CI runs the integration cases of the Poli Page API contract v0.32.0 (was v0.23.0), the contract that sdk-node commit pins. Every `impl` case must pass, a missing contract fails the suite, and `tests/contract-skip.json` is gone. The example app's demo manifest is checked against the contract's demo routes with the contract's `check-consumer.py`, which also checks that `api-contract.pin` names the contract commit that sdk-node commit pins; `npm test` now needs `curl`, `python3` and network access.
 - Example app: `POST /documents` answers `200` (was `201`), as the contract's `impl.render-document` expects, and its body carries the document's `id`, which the demo dashboard reads.
 - API contract v0.31.0 adds the error code `UNSUPPORTED_FEATURE` (422, not retried): the document uses something the renderer does not support, and the error's `message` names it. `PoliPageExceptionFilter` answers it with the API's status and code, so this needs no change in the package.
 
