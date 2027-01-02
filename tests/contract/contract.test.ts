@@ -15,8 +15,9 @@
  *
  * The contract's own `check-consumer.py`, fetched from the commit `api-contract.pin` names, checks
  * the repository (it needs network access, `curl` and `python3`): the example app's demo manifest
- * lists the contract's demo routes, no more and no fewer; README.md and the docs site document
- * every one of them; a pin moved since the last release is announced in the CHANGELOG; the pin's
+ * lists the contract's demo routes, no more and no fewer, with their `group` and `fields`; the
+ * demo kit is the one the pinned commit publishes; README.md and the docs site document every
+ * demo route; a pin moved since the last release is announced in the CHANGELOG; the pin's
  * label is a tag of the contract on the pinned commit; and the SDK commit `sdk.pin` names pins the
  * same contract commit.
  *
@@ -523,7 +524,8 @@ describe('check-consumer.py', () => {
       status,
       output: problem === undefined ? '' : `${file}: ${problem}\n`,
     })
-  })
+    // It fetches the pinned demo kit from the mirror.
+  }, 120_000)
 
   it('docs: documents every demo route, and a moved pin', () => {
     expect(checkConsumer(['docs'])).toEqual({ status: 0, output: '' })

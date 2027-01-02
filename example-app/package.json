@@ -14,7 +14,7 @@
     "@nestjs/core": "^12.6.3",
     "@nestjs/platform-express": "^12.6.3",
     "@poli-page/nestjs": "file:..",
-    "@poli-page/sdk": "github:poli-page/sdk-node#cba157f6ebbe45a6b3d72cdeaab0620aef569012",
+    "@poli-page/sdk": "github:poli-page/sdk-node#1c7ee9398ad39d44d3211f24c286824f2615c3f4",
     "reflect-metadata": "^0.2.0",
     "rxjs": "^7.8.0"
   },
