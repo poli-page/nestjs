@@ -60,7 +60,7 @@ npm can only attach a trusted publisher to a package that already exists, so the
 
    Between releases, `main` requires `@poli-page/sdk` from the sdk-node commit that `sdk.pin` names, which `scripts/check-release-versions.sh` refuses: require a published version again before releasing.
 
-   For a new minor `X.Y`: require `@poli-page/sdk` `^X.Y.0` in `package.json` and `example-app/package.json` (and their lock files), pin the API contract's `vX.Y.0` commit in `api-contract.pin`, move `sdk.pin` to the sdk-node commit that `@poli-page/sdk@X.Y.0` was published from (it must pin that same contract commit, or the `pins` case of `tests/contract/contract.test.ts` fails), and check them with `./scripts/check-release-versions.sh X.Y.0` (it needs network access to list the contract's tags).
+   For a new minor `X.Y`: require `@poli-page/sdk` `^X.Y.0` in `package.json` and `example-app/package.json` (and their lock files), pin the API contract's `vX.Y.0` commit in `api-contract.pin`, move `sdk.pin` to the sdk-node commit that `@poli-page/sdk@X.Y.0` was published from (it must pin that same contract commit, or the `pins` case of `tests/contract/contract.test.ts` fails), replace `example-app/public/poli-demo/` with the `demo-kit/` of the new contract commit (a kit whose files differ fails the `demo manifest` cases of the same test), and check them with `./scripts/check-release-versions.sh X.Y.0` (it needs network access to list the contract's tags).
 2. Open a PR, wait for CI, merge it.
 3. Tag the merge commit on `main` and push the tag:
 
